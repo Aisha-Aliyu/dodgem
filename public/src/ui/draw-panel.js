@@ -1,5 +1,4 @@
-import { SAMPLES, sampleDraft } from "../town/samples.js";
-import { find, findButton, make, say } from "./dom.js";
+import { find, findButton, say } from "./dom.js";
 import { HINTS } from "./words.js";
 
 /** @typedef {import("../geometry.js").Point} Point */
@@ -13,6 +12,10 @@ export class DrawPanel {
   #editor;
   #changed;
   #hint = find("[data-hint]");
+  /** Everything that needs a road. */
+  #done = /** @type {NodeListOf<HTMLButtonElement>} */ (
+    document.querySelectorAll("[data-done], [data-clear], [data-save]")
+  );
   #tools = /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll("[name=tool]"));
   /** @type {Point} */
   #last = { x: 0, y: 0 };
@@ -31,17 +34,13 @@ export class DrawPanel {
       input.addEventListener("change", () => this.pick(/** @type {Tool} */ (input.value)));
     }
     findButton("[data-undo]").addEventListener("click", () => this.#edit(() => editor.undo()));
-    findButton("[data-clear]").addEventListener("click", () => this.#edit(() => editor.clear()));
-    const samples = find("[data-samples]");
-    for (const [name, { title }] of Object.entries(SAMPLES)) {
-      const button = make("button", "plain", title);
-      button.setAttribute("type", "button");
-      button.addEventListener("click", () => {
-        this.#edit(() => editor.load(sampleDraft(/** @type {keyof typeof SAMPLES} */ (name))));
-      });
-      samples.append(button);
-    }
+    findButton("[data-clear]").addEventListener("click", () => this.clear());
     this.pick("road");
+  }
+
+  /** Starts with an empty mat. */
+  clear() {
+    this.#edit(() => this.#editor.clear());
   }
 
   /** @param {Tool} tool */
@@ -103,8 +102,7 @@ export class DrawPanel {
     const { isEmpty, canUndo } = this.#editor;
     const isLost = isEmpty && this.tool !== "road";
     say(this.#hint, advice || (isLost ? "Draw a road first." : HINTS[this.tool]));
-    findButton("[data-done]").disabled = isEmpty;
-    findButton("[data-clear]").disabled = isEmpty;
+    for (const button of this.#done) button.disabled = isEmpty;
     findButton("[data-undo]").disabled = !canUndo;
   }
 }

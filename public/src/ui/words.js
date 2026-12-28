@@ -1,3 +1,4 @@
+import { nextModel } from "../game/garage.js";
 import { DRIVES, PASS_MARK } from "../learning/exam.js";
 
 /** @typedef {import("../learning/lesson.js").Topic} Topic */
@@ -32,6 +33,49 @@ export const HINTS = /** @type {Record<Tool, string>} */ ({
   bus: "Tap a road to add a danfo. It will stop wherever it likes.",
   erase: "Rub out the roads you don't want.",
 });
+
+/** What somebody hears when they make a mistake. */
+export const SHOUTS = /** @type {const} */ ({
+  "red light": "Red light!",
+  crash: "Crash!",
+  pothole: "Pothole!",
+  "wrong side": "Wrong side!",
+});
+
+/**
+ * How a trip went.
+ *
+ * @param {{ mistakes: readonly (keyof typeof SHOUTS)[], seconds: number, stars: number }} trip
+ */
+export function tripReport({ mistakes, seconds, stars }) {
+  const names = [...new Set(mistakes)];
+  const isLate = seconds < 0;
+  const late = Math.ceil(-seconds);
+  return {
+    title: ["", "You got there", "Good drive", "Perfect drive"][stars],
+    lines: [
+      mistakes.length === 0
+        ? "No mistakes"
+        : `${mistakes.length} ${mistakes.length === 1 ? "mistake" : "mistakes"}: ${names.join(", ")}`,
+      isLate ? `${late} ${late === 1 ? "second" : "seconds"} too late` : "In time",
+    ],
+  };
+}
+
+/**
+ * What a trip changed in the garage, or how far it is to the next car.
+ *
+ * @param {readonly import("../game/garage.js").Model[]} unlocked
+ * @param {number} stars
+ */
+export function garageNews(unlocked, stars) {
+  if (unlocked.length > 0)
+    return `New in your garage: ${unlocked.map(({ title }) => title).join(" and ")}`;
+  const next = nextModel(stars);
+  if (next === undefined) return "You have every car there is";
+  const left = next.stars - stars;
+  return `${left} more ${left === 1 ? "star" : "stars"} for ${next.title}`;
+}
 
 /** @param {Topic} topic */
 const lower = (topic) => NAMES[topic].toLowerCase();

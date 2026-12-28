@@ -1,4 +1,6 @@
-/** @typedef {{ x: number, y: number }} Spot pixels from the top left corner */
+import { spotOf } from "./stage.js";
+
+/** @typedef {import("./stage.js").Spot} Spot pixels from the top left corner of the game */
 
 /**
  * @typedef {object} Listener
@@ -28,9 +30,6 @@ export function listen(element, listener) {
   let isStroke = false;
   let isPan = false;
   let isPinch = false;
-
-  /** @param {MouseEvent} event @returns {Spot} */
-  const spotOf = ({ clientX, clientY }) => ({ x: clientX, y: clientY });
 
   element.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.button > 2) return;

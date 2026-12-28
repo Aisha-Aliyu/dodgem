@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { MODELS } from "../public/src/game/garage.js";
 import { EXERCISES } from "../public/src/learning/exam.js";
-import { news, verdict } from "../public/src/ui/words.js";
+import { garageNews, news, tripReport, verdict } from "../public/src/ui/words.js";
 
 /** @typedef {import("../public/src/learning/lesson.js").Topic} Topic */
 
@@ -47,4 +48,27 @@ test("the news follow the skills", () => {
     /Next: potholes/,
   );
   assert.match(news(everything, EXERCISES, 200), /ready for the driving test/);
+});
+
+test("the report of a trip says what went wrong", () => {
+  assert.deepEqual(tripReport({ mistakes: [], seconds: 4.2, stars: 3 }), {
+    title: "Perfect drive",
+    lines: ["No mistakes", "In time"],
+  });
+  const { title, lines } = tripReport({
+    mistakes: ["pothole", "red light", "pothole"],
+    seconds: -0.4,
+    stars: 1,
+  });
+  assert.equal(title, "You got there");
+  assert.deepEqual(lines, ["3 mistakes: pothole, red light", "1 second too late"]);
+});
+
+test("the garage always has something to look forward to", () => {
+  assert.equal(garageNews([], 5), "1 more star for the orange car");
+  assert.equal(
+    garageNews([MODELS[2], MODELS[3]], 6),
+    "New in your garage: the blue car and the orange car",
+  );
+  assert.match(garageNews([], 999), /every car/);
 });

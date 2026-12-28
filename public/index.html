@@ -3,39 +3,51 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Dodgem: cars that teach themselves to drive</title>
-    <meta name="description" content="Draw roads with your finger and watch cars teach themselves to drive on them. A small 3D town in your browser, written in plain JavaScript." />
-    <link rel="canonical" href="https://dodgem.vercel.app/" />
+    <title>Dodgem: a 3D driving game where cars teach themselves</title>
+    <meta name="description" content="Draw a small 3D town or build one from a real map. Drive through it with a steering wheel, and watch cars teach themselves to drive. Free in your browser." />
+    <link rel="canonical" href="https://dodgem-rose.vercel.app/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Dodgem" />
-    <meta property="og:url" content="https://dodgem.vercel.app/" />
-    <meta property="og:title" content="Dodgem: cars that teach themselves to drive" />
-    <meta property="og:description" content="Draw roads with your finger and watch cars teach themselves to drive on them." />
-    <meta property="og:image" content="https://dodgem.vercel.app/preview.png" />
+    <meta property="og:url" content="https://dodgem-rose.vercel.app/" />
+    <meta property="og:title" content="Dodgem: a 3D driving game where cars teach themselves" />
+    <meta property="og:description" content="Draw a small 3D town or build one from a real map. Drive through it, and teach cars to drive in it." />
+    <meta property="og:image" content="https://dodgem-rose.vercel.app/preview.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="A small 3D town on a green cutting mat, with cars that learn to drive." />
+    <meta property="og:image:alt" content="A road in a small 3D town, seen over the steering wheel of a car, with a brake and a gas pedal." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#b9bdbd" />
+    <meta name="theme-color" content="#20272a" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="preload" href="/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/game.css" />
     <link rel="modulepreload" href="/src/app.js" />
+    <link rel="modulepreload" href="/src/audio/sound.js" />
     <link rel="modulepreload" href="/src/cars/brain.js" />
     <link rel="modulepreload" href="/src/cars/car.js" />
     <link rel="modulepreload" href="/src/cars/eyes.js" />
+    <link rel="modulepreload" href="/src/cars/graduate.js" />
+    <link rel="modulepreload" href="/src/game/game.js" />
+    <link rel="modulepreload" href="/src/game/garage.js" />
+    <link rel="modulepreload" href="/src/game/player.js" />
+    <link rel="modulepreload" href="/src/game/trip.js" />
     <link rel="modulepreload" href="/src/geometry.js" />
     <link rel="modulepreload" href="/src/learning/evolution.js" />
     <link rel="modulepreload" href="/src/learning/exam.js" />
     <link rel="modulepreload" href="/src/learning/lesson.js" />
     <link rel="modulepreload" href="/src/learning/rooms.js" />
     <link rel="modulepreload" href="/src/learning/school.js" />
+    <link rel="modulepreload" href="/src/map/atlas.js" />
+    <link rel="modulepreload" href="/src/map/tile.js" />
+    <link rel="modulepreload" href="/src/map/trace.js" />
     <link rel="modulepreload" href="/src/random.js" />
     <link rel="modulepreload" href="/src/roads/network.js" />
     <link rel="modulepreload" href="/src/roads/route.js" />
+    <link rel="modulepreload" href="/src/roads/satnav.js" />
     <link rel="modulepreload" href="/src/roads/streets.js" />
     <link rel="modulepreload" href="/src/roads/surface.js" />
     <link rel="modulepreload" href="/src/storage.js" />
@@ -48,15 +60,22 @@
     <link rel="modulepreload" href="/src/town/scenery.js" />
     <link rel="modulepreload" href="/src/town/traffic.js" />
     <link rel="modulepreload" href="/src/ui/brain-view.js" />
+    <link rel="modulepreload" href="/src/ui/cockpit.js" />
     <link rel="modulepreload" href="/src/ui/dom.js" />
     <link rel="modulepreload" href="/src/ui/draw-panel.js" />
+    <link rel="modulepreload" href="/src/ui/garage-panel.js" />
     <link rel="modulepreload" href="/src/ui/gestures.js" />
+    <link rel="modulepreload" href="/src/ui/places-panel.js" />
+    <link rel="modulepreload" href="/src/ui/plan.js" />
     <link rel="modulepreload" href="/src/ui/ride-panel.js" />
     <link rel="modulepreload" href="/src/ui/skill-list.js" />
+    <link rel="modulepreload" href="/src/ui/stage.js" />
     <link rel="modulepreload" href="/src/ui/test-panel.js" />
     <link rel="modulepreload" href="/src/ui/test-sheet.js" />
+    <link rel="modulepreload" href="/src/ui/towns-panel.js" />
     <link rel="modulepreload" href="/src/ui/words.js" />
     <link rel="modulepreload" href="/src/view/camera.js" />
+    <link rel="modulepreload" href="/src/view/car-camera.js" />
     <link rel="modulepreload" href="/src/view/engine.js" />
     <link rel="modulepreload" href="/src/view/matrix.js" />
     <link rel="modulepreload" href="/src/view/print.js" />
@@ -71,8 +90,8 @@
         "@context": "https://schema.org",
         "@type": "WebApplication",
         "name": "Dodgem",
-        "url": "https://dodgem.vercel.app/",
-        "description": "Draw roads and watch cars teach themselves to drive on them. A small 3D town in your browser.",
+        "url": "https://dodgem-rose.vercel.app/",
+        "description": "Draw a small 3D town or build one from a real map. Drive through it, and teach cars to drive in it.",
         "applicationCategory": "GameApplication",
         "operatingSystem": "Any",
         "browserRequirements": "WebGL 2",
@@ -87,99 +106,255 @@
     </script>
   </head>
   <body>
-    <div class="mat" aria-hidden="true"></div>
-    <canvas id="town" tabindex="0" role="img" aria-label="A small 3D town with cars that learn to drive. The arrow keys turn it, plus and minus zoom, Enter gets you into a car."></canvas>
+    <svg class="hidden" aria-hidden="true">
+      <symbol id="back" viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7" /></symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" /></symbol>
+      <symbol id="camera" viewBox="0 0 24 24"><path d="M3 7.5h11.5v9H3ZM14.5 11 21 7.5v9L14.5 13" /></symbol>
+      <symbol id="loud" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5ZM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /></symbol>
+      <symbol id="silent" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5ZM16 9.5l5 5M21 9.5l-5 5" /></symbol>
+      <symbol id="autopilot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="2" /><path d="M3.8 10.5c4.8-1.6 11.6-1.6 16.4 0M12 14v6.3M10 12H3.6M14 12h6.4" /></symbol>
+      <symbol id="star" viewBox="0 0 24 24"><path d="m12 2.8 2.8 6 6.5.8-4.8 4.5 1.2 6.5L12 17.4l-5.7 3.2 1.2-6.5L2.7 9.6l6.5-.8Z" /></symbol>
+      <symbol id="straight" viewBox="0 0 24 24"><path d="M12 21V5M6.5 10 12 4.5 17.5 10" /></symbol>
+      <symbol id="turn" viewBox="0 0 24 24"><path d="M7.5 21v-9a4 4 0 0 1 4-4H19M14.5 3 19.5 8l-5 5" /></symbol>
+      <symbol id="arrive" viewBox="0 0 24 24"><path d="M12 21.5s6-6.3 6-11a6 6 0 0 0-12 0c0 4.7 6 11 6 11Z" /><circle cx="12" cy="10.5" r="1.8" /></symbol>
+    </svg>
 
-    <header class="top">
-      <a class="brand" href="/" aria-label="Dodgem, start page">
-        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M11 6h5v15h7v5H11z" fill="#c8201a" /></svg>
-        <span>Dodgem</span>
-      </a>
-      <nav>
-        <button class="top-link" type="button" data-pause>Pause</button>
-        <a class="top-link" href="/how-it-works">How it works</a>
-        <a class="top-link wide" href="https://github.com/Aisha-Aliyu/dodgem">GitHub</a>
-      </nav>
-    </header>
+    <div class="game" id="game">
+      <div class="mat" aria-hidden="true"></div>
+      <canvas id="town" tabindex="0" role="img" aria-label="A small 3D town with cars that learn to drive."></canvas>
 
-    <main>
-      <h1 class="hidden">Dodgem: draw roads and watch cars teach themselves to drive</h1>
+      <main>
+        <h1 class="hidden">Dodgem: draw a town, teach cars to drive, and drive with them</h1>
 
-      <section class="panel" tabindex="-1" id="learn" aria-labelledby="learn-title">
-        <p class="count" id="learn-title"><span data-generation>Generation 0</span> <span data-crashes></span></p>
-        <p class="news" data-news aria-live="polite">These cars know nothing yet.</p>
-        <ul class="skills" data-skills aria-label="What the cars can do"></ul>
-        <div class="actions">
-          <button class="sign blue" type="button" data-open="draw">Draw roads</button>
-          <button class="sign" type="button" data-open="test">Driving test</button>
-        </div>
-        <div class="extras">
-          <button class="plain" type="button" data-open="ride">Ride along</button>
-          <button class="plain" type="button" data-share>Share town</button>
-          <button class="plain" type="button" data-forget>Make them forget</button>
-        </div>
-      </section>
+        <section class="menu" id="menu" aria-label="Menu" tabindex="-1">
+          <div class="post" aria-hidden="true"></div>
+          <div class="plates">
+            <p class="plate">
+              <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 5h6v16h8v6H10z" fill="#c8201a" /></svg>
+              Dodgem
+            </p>
+            <nav class="roundabout" aria-label="Where do you want to go?">
+              <svg viewBox="0 0 460 300" aria-hidden="true">
+                <g fill="none" stroke="#fff" stroke-width="17">
+                  <path d="M230 291v-78M230 131V104M189 172H160M271 172h29" />
+                  <path d="M252 207a41 41 0 1 0-44 0" />
+                </g>
+                <path d="M230 78l21 29h-42zM134 172l29-21v42zM326 172l-29-21v42z" fill="#fff" />
+              </svg>
+              <button class="exit ahead" type="button" data-open="drive">Drive</button>
+              <button class="exit left" type="button" data-open="learn">Teach your cars</button>
+              <button class="exit right" type="button" data-open="towns">My towns</button>
+            </nav>
+            <button class="attraction" type="button" data-open="places">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 20v-9M10 20v-9M14 20v-9M18 20v-9M4 11h16L12 4.5Z" /></svg>
+              Build a real place
+            </button>
+          </div>
+          <button class="tile wallet" type="button" data-open="garage"><svg aria-hidden="true"><use href="#star" /></svg><span data-stars>0</span> Garage</button>
+          <nav class="corner" aria-label="More">
+            <a href="/how-it-works">How it works</a>
+            <a href="https://github.com/Aisha-Aliyu/dodgem">Code</a>
+          </nav>
+        </section>
 
-      <section class="panel" tabindex="-1" id="draw" aria-label="Draw roads" hidden>
-        <p class="hint" data-hint aria-live="polite">Draw a road with your finger.</p>
-        <fieldset class="tools">
-          <legend class="hidden">Tools</legend>
-          <label>
-            <input type="radio" name="tool" value="road" checked />
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21 9.5 3M17 21 14.5 3M12 5v2.5M12 10.5v3M12 17v3" /></svg>
-            Road
-          </label>
-          <label>
-            <input type="radio" name="tool" value="hole" />
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13.5c.5-3 3-3.5 5-5s4.5-1.5 7-.5 5.5 2 6 4.5-1.5 4.5-4.5 5-5 1-8 .5-6-1.5-5.5-4.5Z" /><path d="M8 13c1-1.5 2.5-2 4.5-2" /></svg>
-            Pothole
-          </label>
-          <label>
-            <input type="radio" name="tool" value="bus" />
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 16.5V7.5a1.5 1.5 0 0 1 1.5-1.5h12.5l3.5 4.5 1.5 1v5h-19ZM3 11h17M9 6v5M15 6v5" /><circle cx="7" cy="17" r="2" /><circle cx="17" cy="17" r="2" /></svg>
-            Danfo
-          </label>
-          <label>
-            <input type="radio" name="tool" value="erase" />
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 9.5-10 6.5 6-8.5 9H8.5ZM9.5 9.5l6.5 6M8 20h12" /></svg>
-            Erase
-          </label>
-        </fieldset>
-        <div class="actions">
-          <button class="sign blue" type="button" data-done data-back>Let them learn</button>
-          <button class="sign" type="button" data-undo>Undo</button>
-          <button class="sign" type="button" data-clear>Clear</button>
-        </div>
-        <div class="extras" data-samples><span>Or start with a</span></div>
-      </section>
+        <section class="cockpit" id="drive" aria-label="Your car" tabindex="-1" hidden>
+          <div class="cabin" data-cabin aria-hidden="true">
+            <svg class="frame" aria-hidden="true" viewBox="0 0 1000 500" preserveAspectRatio="none">
+              <path d="M0 0h1000v500h-46C962 330 948 150 905 34 760 12 240 12 95 34 52 150 38 330 46 500H0Z" fill="#20272a" />
+              <path d="M52 500C44 330 58 150 100 38M948 500c8-170-6-350-48-462" fill="none" stroke="#465155" stroke-width="3" />
+            </svg>
+            <svg class="dash" aria-hidden="true" viewBox="0 0 1000 200" preserveAspectRatio="none">
+              <path d="M0 40C90 8 200 0 330 4c220 6 460 8 670 30v166H0Z" fill="#262e31" />
+              <path d="M0 74c140-26 300-28 480-22 180 5 350 8 520 22v26c-170-14-340-17-520-22-180-6-340-4-480 22Z" fill="#b48b5e" />
+              <path d="M0 100c140-26 300-28 480-22 180 5 350 8 520 22v100H0Z" fill="#dcd8ce" />
+            </svg>
+            <div class="mirror" data-mirror></div>
+          </div>
 
-      <section class="panel" tabindex="-1" id="test" aria-labelledby="test-title" hidden>
-        <p class="count" id="test-title">Driving test</p>
-        <p class="news" data-verdict aria-live="polite">Ten drives for every exercise, on roads these cars have never seen.</p>
-        <ul class="skills" data-sheet aria-label="The six exercises. Tap one to see its drives."></ul>
-        <p class="caption" data-caption></p>
-        <div class="actions">
-          <button class="sign blue" type="button" data-fix hidden></button>
-          <button class="sign" type="button" data-back>Back to town</button>
-        </div>
-      </section>
+          <div class="signs">
+            <button class="tile icon" type="button" data-stop aria-label="Pause"><svg aria-hidden="true"><use href="#pause" /></svg></button>
+            <p class="direction" data-direction><svg aria-hidden="true"><use href="#straight" /></svg><span></span></p>
+          </div>
+          <div class="modes">
+            <button class="tile" type="button" data-seat aria-label="Change the camera"><svg aria-hidden="true"><use href="#camera" /></svg><span data-seat-name>Behind</span></button>
+            <button class="tile autopilot" type="button" data-autopilot aria-pressed="false"><svg aria-hidden="true"><use href="#autopilot" /></svg>Autopilot <small data-knowledge>0%</small></button>
+          </div>
+          <p class="shout" data-shout role="status"></p>
 
-      <section class="panel" tabindex="-1" id="ride" aria-labelledby="ride-title" hidden>
-        <p class="news" id="ride-title" data-ride-title>The road is clear.</p>
-        <canvas class="brain" data-brain width="640" height="300" role="img" aria-label="The neural network of this car. On the left what it senses, on the right the steering wheel and the pedal."></canvas>
-        <div class="actions">
-          <p class="speed"><span data-speed>0</span> km/h</p>
-          <button class="sign" type="button" data-next>Next car</button>
-          <button class="sign" type="button" data-back>Get out</button>
-        </div>
-      </section>
+          <div class="controls">
+            <div class="wheel" data-wheel role="slider" tabindex="0" aria-label="Steering wheel" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+              <svg viewBox="0 0 200 200" aria-hidden="true">
+                <circle cx="100" cy="100" r="86" fill="none" stroke="#15191b" stroke-width="22" />
+                <circle cx="100" cy="100" r="88" fill="none" stroke="#3b4548" stroke-width="5" />
+                <path d="M22 88c40-12 116-12 156 0l-3 26c-22-3-36 2-45 14-7 10-9 26-10 58H80c-1-32-3-48-10-58-9-12-23-17-45-14Z" fill="#23292c" />
+                <path d="M40 98c36-6 84-6 120 0" fill="none" stroke="#4a5558" stroke-width="3" />
+              </svg>
+              <button class="horn" type="button" data-horn aria-label="Horn"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 6h5v15h7v5H11z" fill="#fff" /></svg></button>
+            </div>
+            <div class="screen">
+              <p class="gauge"><b data-speed>0</b> <small>km/h</small><span data-clock></span></p>
+              <canvas class="satnav" data-map width="360" height="240" aria-hidden="true"></canvas>
+              <canvas data-mind width="520" height="300" aria-hidden="true" hidden></canvas>
+            </div>
+            <div class="pedals">
+              <button class="gear" type="button" data-gear aria-label="Gear: forward"><b>D</b><b>R</b></button>
+              <button class="pedal brake" type="button" data-brake><span>Brake</span></button>
+              <button class="pedal gas" type="button" data-gas><span>Go</span></button>
+            </div>
+          </div>
 
-      <section class="panel" tabindex="-1" id="sorry" aria-labelledby="sorry-title" hidden>
-        <p class="news" id="sorry-title" data-sorry></p>
-        <p>You can still read <a href="/how-it-works">how it works</a>.</p>
-      </section>
-    </main>
-    <p class="toast" data-toast role="status"></p>
+          <div class="card" data-pause-card hidden>
+            <h2>Pause</h2>
+            <button class="sign blue" type="button" data-resume>Drive on</button>
+            <button class="sign" type="button" data-open="garage">Garage</button>
+            <button class="sign" type="button" data-back>Menu</button>
+          </div>
+          <div class="card" data-result hidden>
+            <p class="stars" data-result-stars aria-hidden="true"></p>
+            <h2 data-result-title>You got there</h2>
+            <ul data-result-list></ul>
+            <div class="actions">
+              <button class="sign blue" type="button" data-next-trip>Next trip</button>
+              <button class="sign" type="button" data-open="garage">Garage</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="shelf" id="garage" aria-labelledby="garage-title" tabindex="-1" hidden>
+          <div class="row">
+            <button class="tile icon" type="button" data-back aria-label="Menu"><svg aria-hidden="true"><use href="#back" /></svg></button>
+            <h2 id="garage-title">Garage</h2>
+            <p class="purse"><svg aria-hidden="true"><use href="#star" /></svg><span data-stars>0</span></p>
+          </div>
+          <div class="models" data-models role="radiogroup" aria-label="Your car"></div>
+          <button class="sign blue" type="button" data-open="drive">Drive</button>
+        </section>
+
+        <section class="panel" tabindex="-1" id="learn" aria-labelledby="learn-title" hidden>
+          <div class="row">
+            <button class="tile icon" type="button" data-back aria-label="Menu"><svg aria-hidden="true"><use href="#back" /></svg></button>
+            <p class="count" id="learn-title"><b data-generation>Generation 0</b> <span data-crashes></span></p>
+          </div>
+          <p class="news" data-news aria-live="polite">These cars know nothing yet.</p>
+          <ul class="skills" data-skills aria-label="What the cars can do"></ul>
+          <div class="actions">
+            <button class="sign blue" type="button" data-open="draw">Draw roads</button>
+            <button class="sign" type="button" data-open="test">Driving test</button>
+          </div>
+          <div class="extras">
+            <button class="plain" type="button" data-open="ride">Ride along</button>
+            <button class="plain" type="button" data-pause>Pause</button>
+            <button class="plain" type="button" data-forget>Make them forget</button>
+          </div>
+        </section>
+
+        <section class="panel" tabindex="-1" id="draw" aria-label="Draw roads" hidden>
+          <div class="row">
+            <button class="tile icon" type="button" data-back aria-label="Menu"><svg aria-hidden="true"><use href="#back" /></svg></button>
+            <p class="hint" data-hint aria-live="polite">Draw a road with your finger.</p>
+          </div>
+          <fieldset class="tools">
+            <legend class="hidden">Tools</legend>
+            <label>
+              <input type="radio" name="tool" value="road" checked />
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21 9.5 3M17 21 14.5 3M12 5v2.5M12 10.5v3M12 17v3" /></svg>
+              Road
+            </label>
+            <label>
+              <input type="radio" name="tool" value="hole" />
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13.5c.5-3 3-3.5 5-5s4.5-1.5 7-.5 5.5 2 6 4.5-1.5 4.5-4.5 5-5 1-8 .5-6-1.5-5.5-4.5Z" /><path d="M8 13c1-1.5 2.5-2 4.5-2" /></svg>
+              Pothole
+            </label>
+            <label>
+              <input type="radio" name="tool" value="bus" />
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 16.5V7.5a1.5 1.5 0 0 1 1.5-1.5h12.5l3.5 4.5 1.5 1v5h-19ZM3 11h17M9 6v5M15 6v5" /><circle cx="7" cy="17" r="2" /><circle cx="17" cy="17" r="2" /></svg>
+              Danfo
+            </label>
+            <label>
+              <input type="radio" name="tool" value="erase" />
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 9.5-10 6.5 6-8.5 9H8.5ZM9.5 9.5l6.5 6M8 20h12" /></svg>
+              Erase
+            </label>
+          </fieldset>
+          <div class="actions">
+            <button class="sign" type="button" data-undo>Undo</button>
+            <button class="sign" type="button" data-clear>Clear</button>
+            <button class="sign" type="button" data-save>Save</button>
+          </div>
+          <div class="actions">
+            <button class="sign blue" type="button" data-done data-open="learn">Let them learn</button>
+            <button class="sign" type="button" data-done data-open="drive">Drive</button>
+          </div>
+        </section>
+
+        <section class="panel" tabindex="-1" id="test" aria-labelledby="test-title" hidden>
+          <div class="row">
+            <button class="tile icon" type="button" data-open="learn" aria-label="Back to your cars"><svg aria-hidden="true"><use href="#back" /></svg></button>
+            <p class="count" id="test-title"><b>Driving test</b></p>
+          </div>
+          <p class="news" data-verdict aria-live="polite">Ten drives for every exercise, on roads these cars have never seen.</p>
+          <ul class="skills" data-sheet aria-label="The six exercises. Tap one to see its drives."></ul>
+          <p class="caption" data-caption></p>
+          <div class="actions">
+            <button class="sign blue" type="button" data-fix hidden></button>
+          </div>
+        </section>
+
+        <section class="panel" tabindex="-1" id="ride" aria-labelledby="ride-title" hidden>
+          <div class="row">
+            <button class="tile icon" type="button" data-open="learn" aria-label="Get out"><svg aria-hidden="true"><use href="#back" /></svg></button>
+            <p class="speed"><b data-ride-speed>0</b> km/h</p>
+            <button class="plain" type="button" data-seat>Camera</button>
+          </div>
+          <p class="news" id="ride-title" data-ride-title>The road is clear.</p>
+          <canvas class="brain" data-brain width="640" height="300" role="img" aria-label="The neural network of this car. On the left what it senses, on the right the steering wheel and the pedal."></canvas>
+          <div class="actions">
+            <button class="sign" type="button" data-next>Next car</button>
+          </div>
+        </section>
+
+        <section class="board" tabindex="-1" id="towns" aria-labelledby="towns-title" hidden>
+          <div class="row">
+            <button class="tile icon" type="button" data-back aria-label="Menu"><svg aria-hidden="true"><use href="#back" /></svg></button>
+            <h2 id="towns-title">My towns</h2>
+            <button class="sign blue" type="button" data-new-town>Draw a new town</button>
+            <button class="sign" type="button" data-open="places">Build a real place</button>
+          </div>
+          <ul class="towns" data-towns></ul>
+        </section>
+
+        <section class="panel" tabindex="-1" id="places" aria-labelledby="places-title" hidden>
+          <div class="row">
+            <button class="tile icon" type="button" data-back aria-label="Menu"><svg aria-hidden="true"><use href="#back" /></svg></button>
+            <h2 id="places-title">Build a real place</h2>
+          </div>
+          <search>
+            <form class="search" data-search>
+              <label class="hidden" for="place">A town, a street or a building anywhere in the world</label>
+              <input id="place" name="place" type="search" maxlength="100" placeholder="Town or street" autocomplete="off" enterkeyhint="search" />
+              <button class="sign blue" type="submit">Find</button>
+            </form>
+          </search>
+          <p class="hint" data-places-hint aria-live="polite">Type the name of a place. Its real roads become your town.</p>
+          <ul class="results" data-results></ul>
+          <div class="actions" data-zoom hidden>
+            <button class="sign" type="button" data-closer>Closer</button>
+            <button class="sign" type="button" data-wider>Wider</button>
+          </div>
+          <div class="actions" data-zoom hidden>
+            <button class="sign blue" type="button" data-keep>Use this town</button>
+          </div>
+          <p class="credit">Map data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://openmaptiles.org/">OpenMapTiles</a> and <a href="https://openfreemap.org/">OpenFreeMap</a></p>
+        </section>
+
+        <section class="panel" tabindex="-1" id="sorry" aria-labelledby="sorry-title" hidden>
+          <p class="news" id="sorry-title" data-sorry></p>
+          <p>You can still read <a href="/how-it-works">how it works</a>.</p>
+        </section>
+      </main>
+      <button class="tile icon noise" type="button" data-noise aria-pressed="true" aria-label="Sound"><svg aria-hidden="true"><use href="#loud" /></svg></button>
+      <p class="toast" data-toast role="status"></p>
+    </div>
     <noscript><p class="panel">Dodgem is a small world made of JavaScript, so it needs JavaScript to run. You can still read <a href="/how-it-works">how it works</a>.</p></noscript>
   </body>
 </html>

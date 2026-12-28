@@ -49,7 +49,7 @@ export class TestSheet {
       if (row === undefined) continue;
       row.button.classList.toggle("passed", passed >= PASS_MARK);
       row.button.classList.toggle("failed", passed < PASS_MARK);
-      say(row.result, `${passed} of ${DRIVES}`);
+      say(row.result, `${passed}/${DRIVES}`);
       reports.forEach((report, i) => {
         row.marks[i].className = isPassed(topic, report) ? "good" : "bad";
       });

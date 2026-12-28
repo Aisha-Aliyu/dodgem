@@ -1,0 +1,1387 @@
+/* The game fills the screen and never scrolls. */
+
+body:has(.game) {
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.game {
+  --danfo: #f2b600;
+  --asphalt: #20272a;
+  --left: env(safe-area-inset-left, 0px);
+  --right: env(safe-area-inset-right, 0px);
+  --top: env(safe-area-inset-top, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  container: game / size;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* On a phone that is held upright, it lies on its side. Only the keyboard needs the short way. */
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
+  :root:not(.is-typing) .game {
+    --left: env(safe-area-inset-top, 0px);
+    --right: env(safe-area-inset-bottom, 0px);
+    --top: env(safe-area-inset-right, 0px);
+    --bottom: env(safe-area-inset-left, 0px);
+    inset: 0 auto auto 0;
+    width: 100dvh;
+    height: 100dvw;
+    transform: rotate(90deg) translateY(-100%);
+    transform-origin: 0 0;
+  }
+}
+
+#town {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+#town:focus-visible {
+  outline-offset: -4px;
+}
+
+.is-ready #town {
+  opacity: 1;
+  transition: opacity var(--slow);
+}
+
+.is-drawing #town {
+  cursor: crosshair;
+}
+
+/* Stands in for the town until the first picture is there. */
+.mat {
+  position: absolute;
+  top: 50%;
+  left: 70%;
+  width: min(60vw, 80vh);
+  aspect-ratio: 1.15;
+  translate: -50% -50%;
+  border-radius: 10px;
+  background: var(--mat);
+}
+
+.is-ready .mat {
+  visibility: hidden;
+  transition: visibility 0s var(--slow);
+}
+
+/* What several screens share */
+
+:where(.game) h2 {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+:where(.game) ul {
+  padding: 0;
+  list-style: none;
+}
+
+:where(.game) section:focus {
+  outline: none;
+}
+
+:where(.game) svg:where(:not([viewBox])) {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Small square signs with one picture or a few words */
+.tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 46px;
+  min-height: 46px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--card);
+  box-shadow:
+    0 2px 0 rgb(22 32 28 / 0.2),
+    0 8px 18px -12px rgb(22 32 28 / 0.7);
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.tile.icon {
+  padding: 0;
+}
+
+.tile:active {
+  translate: 0 1px;
+}
+
+/* A sheet of white card on the left, like the walls of the houses */
+.panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  gap: clamp(9px, 2.6cqh, 16px);
+  width: calc(clamp(280px, 46cqw, 360px) + var(--left));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(var(--top) + 12px) 16px calc(var(--bottom) + 12px) calc(var(--left) + 14px);
+  background: var(--card);
+  box-shadow:
+    2px 0 0 rgb(22 32 28 / 0.1),
+    14px 0 30px -18px rgb(22 32 28 / 0.55);
+  transition:
+    translate var(--slow),
+    opacity var(--slow);
+}
+
+.panel p {
+  text-wrap: pretty;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.row .tile {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.count {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  color: var(--quiet);
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.count b {
+  color: var(--ink);
+  font-weight: 750;
+}
+
+.news,
+.hint {
+  font-size: 18px;
+  font-weight: 750;
+  line-height: 1.22;
+}
+
+/* Room for two lines, so the buttons don't jump when a sentence gets longer. */
+#learn .news {
+  min-height: 2.44em;
+}
+
+.row .hint {
+  grid-column: 2 / 4;
+  font-size: 16px;
+}
+
+.skills {
+  display: grid;
+  /* The bars come a moment later than the page, and nothing should jump then. */
+  min-height: 90px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px clamp(12px, 2.6cqw, 18px);
+}
+
+.skills li,
+.exercise {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 6px;
+  font-size: clamp(13.5px, 2.5cqw, 15px);
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.note {
+  color: var(--quiet);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.skills .none {
+  color: var(--quiet);
+}
+
+.bar,
+.marks {
+  grid-column: 1 / -1;
+}
+
+.bar {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  background: #dfe3de;
+}
+
+.bar::before {
+  position: absolute;
+  inset: 0;
+  background: var(--mat);
+  content: "";
+  transform: scaleX(var(--share, 0));
+  transform-origin: left;
+  transition: transform var(--slow) linear;
+}
+
+.none .bar {
+  background: repeating-linear-gradient(90deg, #cfd4cf 0 6px, transparent 6px 11px);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.actions .sign {
+  flex: 1;
+}
+
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+  margin-block: -6px -4px;
+  color: var(--quiet);
+  font-size: 15px;
+}
+
+.plain {
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.brain {
+  display: block;
+  width: 100%;
+  aspect-ratio: 32 / 15;
+}
+
+.speed {
+  font-weight: 650;
+}
+
+.speed b {
+  display: inline-block;
+  min-width: 1.3em;
+  font-size: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: right;
+}
+
+/* Menu: road signs on two posts. Every length is a share of the sign. */
+
+.menu {
+  --u: min(1cqh, 0.62cqw, 6.2px);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.menu > *,
+.plates > * {
+  pointer-events: auto;
+}
+
+.post {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--left) + var(--u) * 20);
+  width: calc(var(--u) * 58);
+  height: 50%;
+  border: solid #8d9796;
+  border-width: 0 calc(var(--u) * 2);
+  filter: drop-shadow(calc(var(--u) * 0.8) 0 0 rgb(22 32 28 / 0.28));
+  pointer-events: none;
+}
+
+.plates {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--left) + var(--u) * 4);
+  display: grid;
+  gap: calc(var(--u) * 1.4);
+  width: calc(var(--u) * 90);
+  translate: 0 -50%;
+  filter: drop-shadow(calc(var(--u) * 0.8) calc(var(--u) * 0.8) 0 rgb(22 32 28 / 0.28));
+  pointer-events: none;
+}
+
+.plate,
+.roundabout,
+.attraction {
+  border-radius: calc(var(--u) * 2.2);
+}
+
+.plate {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: calc(var(--u) * 1.2);
+  padding: calc(var(--u) * 1.6) calc(var(--u) * 5) calc(var(--u) * 0.8) calc(var(--u) * 2.4);
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 calc(var(--u) * 0.6) #fff,
+    inset 0 0 0 calc(var(--u) * 1.1) var(--ink);
+  font-size: calc(var(--u) * 10);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+
+.plate svg {
+  width: 1em;
+  height: 1em;
+  translate: 0 -0.06em;
+}
+
+.roundabout {
+  position: relative;
+  aspect-ratio: 46 / 30;
+  background: var(--primary);
+  box-shadow:
+    inset 0 0 0 calc(var(--u) * 0.7) var(--primary),
+    inset 0 0 0 calc(var(--u) * 1.4) #fff;
+}
+
+.roundabout > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.exit {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--u) * 1.4);
+  color: #fff;
+  background: none;
+  font: inherit;
+  font-size: calc(var(--u) * 5.6);
+  font-weight: 700;
+  line-height: 1.12;
+  cursor: pointer;
+}
+
+.exit.ahead {
+  inset: 2% 20% 71%;
+  padding-top: 0.04em;
+  font-size: calc(var(--u) * 11);
+  font-weight: 800;
+}
+
+.exit.left {
+  inset: 32% 71.5% 28% 3.5%;
+}
+
+.exit.right {
+  inset: 32% 3.5% 28% 71.5%;
+}
+
+.attraction {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: calc(var(--u) * 1.6);
+  min-height: 44px;
+  padding: calc(var(--u) * 1.8) calc(var(--u) * 3.4) calc(var(--u) * 1.4);
+  border: 0;
+  color: #fff;
+  background: #6d3c1f;
+  box-shadow:
+    inset 0 0 0 calc(var(--u) * 0.5) #6d3c1f,
+    inset 0 0 0 calc(var(--u) * 1) #fff;
+  font: inherit;
+  font-size: calc(var(--u) * 5);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.attraction svg {
+  width: 1.35em;
+  height: 1.35em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) {
+  .exit:hover {
+    background: rgb(255 255 255 / 0.14);
+  }
+
+  .attraction:hover {
+    background: #7f4826;
+  }
+
+  .tile:hover {
+    background: #eef1ee;
+  }
+}
+
+.exit:focus-visible,
+.attraction:focus-visible {
+  outline-color: #fff;
+  outline-offset: -5px;
+}
+
+.wallet {
+  position: absolute;
+  top: calc(var(--top) + 12px);
+  right: calc(var(--right) + 14px);
+  font-variant-numeric: tabular-nums;
+}
+
+.wallet svg,
+.purse svg {
+  fill: var(--danfo);
+  stroke: #8a6600;
+  stroke-width: 1.4;
+}
+
+.corner {
+  position: absolute;
+  right: calc(var(--right) + 74px);
+  bottom: calc(var(--bottom) + 12px);
+  display: flex;
+  gap: 18px;
+  padding: 0 14px;
+  border-radius: 7px;
+  background: var(--card);
+}
+
+.corner a {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  color: inherit;
+  font-weight: 650;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+/* In the car: nothing but the town, and what a driver needs */
+
+.cockpit {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cockpit :is(button, .wheel, .card) {
+  pointer-events: auto;
+}
+
+.cabin {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--quick);
+}
+
+.is-inside .cabin {
+  opacity: 1;
+}
+
+.frame,
+.dash {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.dash {
+  inset: auto 0 0;
+  height: 32cqh;
+}
+
+.mirror {
+  position: absolute;
+  top: 5cqh;
+  left: 50%;
+  width: clamp(120px, 26cqw, 340px);
+  height: clamp(34px, 12.5cqh, 100px);
+  translate: -50% 0;
+  border: clamp(4px, 1.2cqh, 8px) solid var(--asphalt);
+  border-radius: 9px 9px 16px 16px;
+}
+
+.signs {
+  position: absolute;
+  top: calc(var(--top) + 12px);
+  left: calc(var(--left) + 14px);
+  display: flex;
+  gap: 10px;
+}
+
+.direction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 14px 0 10px;
+  border-radius: 7px;
+  color: #fff;
+  background: var(--motorway);
+  box-shadow:
+    inset 0 0 0 2px var(--motorway),
+    inset 0 0 0 4px #fff,
+    0 8px 18px -12px rgb(22 32 28 / 0.7);
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.direction span {
+  translate: 0 2px;
+}
+
+.direction svg {
+  width: 28px;
+  height: 28px;
+  stroke-width: 3;
+}
+
+.modes {
+  position: absolute;
+  top: calc(var(--top) + 12px);
+  right: calc(var(--right) + 14px);
+  display: grid;
+  gap: 10px;
+}
+
+.modes .tile {
+  justify-content: start;
+}
+
+.shout {
+  position: absolute;
+  top: 27cqh;
+  left: 50%;
+  padding: 10px 18px 6px;
+  border-radius: 7px;
+  color: #fff;
+  background: var(--learner);
+  box-shadow:
+    inset 0 0 0 2px var(--learner),
+    inset 0 0 0 4px #fff;
+  font-size: clamp(20px, 7cqh, 34px);
+  font-weight: 800;
+  line-height: 1.15;
+  opacity: 0;
+  translate: -50% 0;
+  scale: 0.8;
+  white-space: nowrap;
+}
+
+.shout.is-shown {
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity 0.1s,
+    scale 0.18s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+
+.controls {
+  position: absolute;
+  inset: auto calc(var(--right) + 2.5cqw) calc(var(--bottom) + max(2.5cqh, 9px))
+    calc(var(--left) + 2.5cqw);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.wheel {
+  position: relative;
+  flex: none;
+  width: clamp(110px, min(45cqh, 27cqw), 260px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.wheel > svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 5px 5px rgb(22 32 28 / 0.4));
+}
+
+.horn {
+  position: absolute;
+  inset: 37% 33% 31%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 22%;
+  background: var(--learner);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.horn svg {
+  width: 62%;
+}
+
+.horn.is-down {
+  background: #96140e;
+}
+
+.screen {
+  flex: 0 1 380px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  height: clamp(92px, 30cqh, 180px);
+  margin-inline: auto;
+  padding: 9px;
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow:
+    0 0 0 4px #15191b,
+    0 10px 18px -8px rgb(22 32 28 / 0.6);
+}
+
+.screen canvas {
+  grid-column: 2;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 5px;
+  object-fit: contain;
+}
+
+.screen .satnav {
+  background: #e4e8e4;
+}
+
+.gauge {
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.gauge b {
+  display: block;
+  min-width: 2ch;
+  font-size: clamp(28px, 11cqh, 58px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+}
+
+.gauge small {
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.gauge span {
+  display: block;
+  margin-top: 0.15em;
+  font-size: clamp(15px, 4.6cqh, 24px);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge .is-late {
+  color: var(--learner);
+}
+
+.pedals {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: clamp(8px, 1.6cqw, 22px);
+  perspective: 500px;
+}
+
+.pedal {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  color: #fff;
+  background:
+    repeating-linear-gradient(#0000 0 9px, #15191b 9px 13px) center / 72% 62% no-repeat,
+    #59656a;
+  box-shadow:
+    inset 0 0 0 4px #333d40,
+    0 7px 0 var(--asphalt),
+    0 14px 16px -6px rgb(22 32 28 / 0.6);
+  font: inherit;
+  font-weight: 750;
+  transform-origin: 50% 100%;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.pedal.is-down {
+  box-shadow:
+    inset 0 0 0 4px #333d40,
+    0 2px 0 var(--asphalt);
+  transform: translateY(5px) rotateX(24deg);
+}
+
+.brake {
+  width: clamp(62px, min(23cqh, 13.5cqw), 130px);
+  height: clamp(54px, 18cqh, 104px);
+}
+
+.gas {
+  width: clamp(52px, min(16cqh, 9.5cqw), 92px);
+  height: clamp(84px, 31cqh, 180px);
+}
+
+.pedal span {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  padding: 3px 8px 0;
+  border-radius: 5px;
+  background: var(--ink);
+  font-size: 14px;
+  translate: -50% 0;
+  transition: opacity var(--slow);
+}
+
+/* Once somebody has used the pedals, the words can go. */
+.knows-pedals .pedal span {
+  opacity: 0;
+}
+
+.gear {
+  display: grid;
+  width: 44px;
+  height: clamp(74px, 22cqh, 110px);
+  padding: 3px;
+  border: 0;
+  border-radius: 8px;
+  color: #aab4b4;
+  background: var(--asphalt);
+  font: inherit;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.gear b {
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+
+.gear b:first-child,
+.gear.is-back b:last-child {
+  color: var(--ink);
+  background: #fff;
+}
+
+.gear.is-back b:first-child {
+  color: inherit;
+  background: none;
+}
+
+/* A card in the middle of the picture: the pause, and the end of a trip */
+.card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: 10px;
+  width: min(340px, calc(100% - 40px));
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  padding: 18px;
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 0 0 100vmax rgb(22 32 28 / 0.42);
+  text-align: center;
+  translate: -50% -50%;
+}
+
+.card li {
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.card .is-news {
+  color: var(--primary);
+  font-weight: 750;
+}
+
+.stars {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.stars svg {
+  width: 52px;
+  height: 52px;
+  fill: #e2e6e1;
+  stroke: #b9c0ba;
+  stroke-width: 1.2;
+}
+
+.purse {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 750;
+}
+
+.purse svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Garage: a shelf below the car */
+
+.shelf {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px calc(var(--right) + 74px) calc(var(--bottom) + 12px) calc(var(--left) + 14px);
+  background: var(--card);
+  box-shadow: 0 -2px 0 rgb(22 32 28 / 0.12);
+}
+
+.shelf .row {
+  grid-template-columns: auto auto;
+}
+
+.shelf .sign {
+  min-width: 104px;
+}
+
+.shelf .icon {
+  grid-row: span 2;
+}
+
+/* The faded ends show that there is more to see. */
+.models {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 5px 14px;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, #0000, #000 18px calc(100% - 18px), #0000);
+}
+
+.model {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  width: 74px;
+  padding: 7px 2px 3px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.model svg {
+  width: 54px;
+  height: 28px;
+}
+
+.model[aria-checked="true"] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.model:disabled {
+  color: var(--quiet);
+  background: #eceeea;
+  cursor: default;
+}
+
+/* Drawing roads */
+
+.tools {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  padding: 0;
+  border: 0;
+}
+
+.tools label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 58px;
+  padding: 6px 2px 3px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.tools input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tools svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tools label:has(:checked) {
+  border-color: var(--ink);
+  color: #fff;
+  background: var(--ink);
+}
+
+.tools label:has(:focus-visible) {
+  outline: 3px solid var(--motorway);
+  outline-offset: 2px;
+}
+
+/* The name of a town is a field, too. */
+.towns .name {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 0 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.towns input.name {
+  border-bottom-color: var(--edge);
+}
+
+/* The driving test: ten marks for every exercise */
+
+.exercise {
+  width: 100%;
+  min-height: 44px;
+  align-content: center;
+  padding: 4px 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.exercise .name {
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.exercise.is-shown .name {
+  text-decoration-color: currentcolor;
+  text-decoration-thickness: 2px;
+}
+
+.exercise.failed .note {
+  color: var(--learner);
+  font-weight: 650;
+}
+
+.marks {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+}
+
+.marks i {
+  height: 10px;
+  border: 1px solid var(--edge);
+}
+
+.marks .good {
+  border-color: var(--mat);
+  background: var(--mat);
+}
+
+.marks .bad {
+  border: 2px solid var(--learner);
+  background: #fff;
+}
+
+.marks .is-shown {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.caption {
+  min-height: 1.4em;
+  color: var(--quiet);
+  font-size: 15px;
+}
+
+/* My towns: plans pinned to a board */
+
+.board {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(var(--top) + 12px) calc(var(--right) + 16px) calc(var(--bottom) + 16px)
+    calc(var(--left) + 14px);
+  background: var(--card);
+}
+
+.board > .row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.board h2 {
+  flex: 1;
+}
+
+.towns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 14px;
+}
+
+.towns li {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.town {
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--mat);
+  cursor: pointer;
+}
+
+.town canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.3;
+}
+
+.is-here .town {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 5px var(--motorway);
+}
+
+.towns .extras {
+  margin: 0;
+}
+
+/* A real place */
+
+.search {
+  display: flex;
+  gap: 8px;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  padding: 3px 12px 0;
+  border: 0;
+  border-radius: 7px;
+  color: inherit;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  font: inherit;
+  font-size: 16px;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.results {
+  display: grid;
+}
+
+.results button {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 0 5px;
+  border: 0;
+  border-bottom: 1px solid var(--edge);
+  color: inherit;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.results small {
+  display: block;
+  color: var(--quiet);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.credit {
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.credit a {
+  color: inherit;
+}
+
+/* On top of everything */
+
+.noise {
+  position: absolute;
+  right: calc(var(--right) + 14px);
+  bottom: calc(var(--bottom) + 12px);
+}
+
+.toast {
+  position: absolute;
+  top: calc(var(--top) + 14px);
+  left: 50%;
+  max-width: calc(100% - 32px);
+  padding: 10px 16px 7px;
+  border-radius: 7px;
+  color: #fff;
+  background: var(--ink);
+  font-weight: 650;
+  opacity: 0;
+  translate: -50% -8px;
+  pointer-events: none;
+  transition:
+    opacity var(--quick),
+    translate var(--quick);
+}
+
+.toast.is-shown {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* What changes on the way */
+
+.direction.is-left svg {
+  transform: scaleX(-1);
+}
+
+.autopilot small {
+  color: var(--quiet);
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.autopilot[aria-pressed="true"],
+.autopilot[aria-pressed="true"] small {
+  color: #fff;
+  background: var(--motorway);
+}
+
+.model:disabled svg {
+  opacity: 0.4;
+}
+
+.stars svg:nth-child(2) {
+  translate: 0 -6px;
+}
+
+.stars .is-won {
+  fill: var(--danfo);
+  stroke: #8a6600;
+  animation: win 0.45s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+}
+
+.stars .is-won:nth-child(2) {
+  animation-delay: 0.25s;
+}
+
+.stars .is-won:nth-child(3) {
+  animation-delay: 0.5s;
+}
+
+@keyframes win {
+  from {
+    opacity: 0;
+    scale: 0.2;
+    rotate: -60deg;
+  }
+}
+
+/* From the outside, the town is the picture, and the road shows the way. */
+:root:not(.is-inside) .screen {
+  flex: none;
+  grid-template-columns: auto;
+  height: auto;
+  margin-left: 0;
+}
+
+:root:not(.is-inside) .screen canvas {
+  display: none;
+}
+
+/* When nobody touches anything, only the town stays. */
+.is-idle :is(#learn, #ride, .noise) {
+  opacity: 0;
+  translate: -24px 0;
+  pointer-events: none;
+}
+
+.is-idle .noise {
+  translate: 0 0;
+}
+
+@container game (min-height: 560px) {
+  .panel {
+    padding-top: calc(var(--top) + 20px);
+  }
+
+  .news {
+    font-size: 22px;
+  }
+
+  .row .hint {
+    font-size: 18px;
+  }
+}
+
+/* A tablet that is held upright, or a narrow window */
+@container game (max-aspect-ratio: 1) {
+  .menu {
+    --u: min(1cqh, 1cqw, 6.2px);
+  }
+
+  .panel {
+    inset: auto 0 0;
+    width: auto;
+    max-height: 60%;
+  }
+
+  /* The keyboard comes from below. */
+  .is-typing .panel {
+    inset: 0 0 auto;
+  }
+
+  main:has(> .panel:not([hidden])) + .noise {
+    top: calc(var(--top) + 12px);
+    bottom: auto;
+  }
+}
+
+@container game (max-width: 600px) {
+  .corner {
+    right: calc(var(--right) + 14px);
+    bottom: calc(var(--bottom) + 68px);
+  }
+}
+
+@container game (max-width: 540px) {
+  .screen {
+    flex: none;
+    grid-template-columns: auto;
+    height: auto;
+  }
+
+  .screen canvas {
+    display: none;
+  }
+}
+
+.game [hidden] {
+  display: none;
+}
