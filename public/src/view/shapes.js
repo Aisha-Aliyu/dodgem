@@ -248,7 +248,7 @@ function wheel(x, y, radius) {
       rim(k + 1, radius, y),
       rim(k, radius, y),
     ];
-    if (side < 0) tread.reverse();
+    if (side > 0) tread.reverse();
     out.push(...quad(...tread, RUBBER));
     for (const [r, depth, color] of /** @type {[number, number, Color][]} */ ([
       [radius, y, RUBBER],

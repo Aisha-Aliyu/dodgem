@@ -23,6 +23,8 @@ export const STEEPEST = Math.PI / 2 - 0.001;
 /** Meters that the camera can be away from the town. */
 const NEAREST = 16;
 const FARTHEST = 620;
+/** The whole mat fits into a square picture from here. */
+const WHOLE_MAT = 385;
 
 /** Moves smoothly from where it is to where it should be. */
 export class Camera {
@@ -85,9 +87,15 @@ export class Camera {
       goal.x -= sy * aside + cy * away;
       goal.y += cy * aside - sy * away;
       goal.distance *= Math.max((high - low) / 2 / wide, (far - near) / 2 / tall);
-      goal.distance = Math.min(FARTHEST, Math.max(NEAREST, goal.distance));
+      goal.distance = this.#limit(goal.distance);
     }
     this.goal = goal;
+  }
+
+  /** Narrow screens have to go further away to see the whole mat. @param {number} distance */
+  #limit(distance) {
+    const farthest = Math.max(FARTHEST, (WHOLE_MAT * this.#height) / this.#width);
+    return Math.min(farthest, Math.max(NEAREST, distance));
   }
 
   /** Meters on the ground for one pixel in the middle of the picture. */
@@ -103,7 +111,7 @@ export class Camera {
    */
   turn(right, down) {
     this.goal.yaw -= right * 0.006;
-    this.goal.pitch += down * 0.005;
+    this.goal.pitch = Math.min(STEEPEST, Math.max(LOWEST, this.goal.pitch + down * 0.005));
   }
 
   /**
@@ -113,24 +121,33 @@ export class Camera {
    */
   pinch({ from, to, zoom, twist }) {
     const { goal } = this;
-    const before = this.metersPerPixel;
-    goal.distance = Math.min(FARTHEST, Math.max(NEAREST, goal.distance / zoom));
-    goal.yaw += twist;
-    const after = this.metersPerPixel;
-    const { top, right, bottom, left } = this.#covered;
-    const middle = { x: (this.#width + left - right) / 2, y: (this.#height + top - bottom) / 2 };
     // What was under the fingers before has to be under them after.
-    const dx = (from.x - middle.x) * before - (to.x - middle.x) * after;
-    const dy = ((from.y - middle.y) * before - (to.y - middle.y) * after) / Math.sin(goal.pitch);
-    const [cos, sin] = [Math.cos(goal.yaw), Math.sin(goal.yaw)];
-    goal.x = Math.min(MAT, Math.max(-MAT, goal.x - sin * dx + cos * dy));
-    goal.y = Math.min(MAT, Math.max(-MAT, goal.y + cos * dx + sin * dy));
+    const before = this.#reach(from);
+    goal.distance = this.#limit(goal.distance / zoom);
+    goal.yaw += twist;
+    const after = this.#reach(to);
+    goal.x = Math.min(MAT, Math.max(-MAT, goal.x + before.x - after.x));
+    goal.y = Math.min(MAT, Math.max(-MAT, goal.y + before.y - after.y));
+  }
+
+  /**
+   * How far away from the middle of the picture something on the ground is.
+   *
+   * @param {import("../ui/gestures.js").Spot} spot in pixels
+   * @returns {import("../geometry.js").Point} in meters
+   */
+  #reach({ x, y }) {
+    const { yaw, pitch } = this.goal;
+    const { top, right, bottom, left } = this.#covered;
+    const across = (x - (this.#width + left - right) / 2) * this.metersPerPixel;
+    const down = ((y - (this.#height + top - bottom) / 2) * this.metersPerPixel) / Math.sin(pitch);
+    const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+    return { x: cos * down - sin * across, y: sin * down + cos * across };
   }
 
   /** @param {number} seconds */
   move(seconds) {
     const { goal, pose } = this;
-    goal.pitch = Math.min(STEEPEST, Math.max(LOWEST, goal.pitch));
     const share = 1 - Math.exp(-seconds / this.ease);
     pose.x += (goal.x - pose.x) * share;
     pose.y += (goal.y - pose.y) * share;
