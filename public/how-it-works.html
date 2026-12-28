@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>How Dodgem works: cars that teach themselves to drive</title>
     <meta name="description" content="Every car has 15 senses and a neural network with 146 weights. Nobody tells it how to drive. The best cars of every generation pass on what they know." />
-    <link rel="canonical" href="https://dodgem.vercel.app/how-it-works" />
+    <link rel="canonical" href="https://dodgem-rose.vercel.app/how-it-works" />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Dodgem" />
-    <meta property="og:url" content="https://dodgem.vercel.app/how-it-works" />
+    <meta property="og:url" content="https://dodgem-rose.vercel.app/how-it-works" />
     <meta property="og:title" content="How Dodgem works: cars that teach themselves to drive" />
     <meta property="og:description" content="Every car has 15 senses and a neural network with 146 weights. Nobody tells it how to drive." />
-    <meta property="og:image" content="https://dodgem.vercel.app/preview.png" />
-    <meta property="og:image:alt" content="A small 3D town on a green cutting mat, with cars that learn to drive." />
+    <meta property="og:image" content="https://dodgem-rose.vercel.app/preview.jpg" />
+    <meta property="og:image:alt" content="A road in a small 3D town, seen over the steering wheel of a car, with a brake and a gas pedal." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#b9bdbd" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -174,6 +174,39 @@
         the L sign comes off.
       </p>
 
+      <h2>When you drive</h2>
+      <p>
+        Your car obeys the same rules as the small ones. It can't turn on the spot, it slides when
+        you take a bend too fast, and it needs room to stop. The satnav looks for the shortest way
+        to the red pin, and for a new one when you take a wrong turn.
+      </p>
+      <p>
+        The autopilot is your own class. It drives with the average of what your cars have learned
+        so far, and the screen in the car shows its neural network while it thinks. If you never
+        taught your cars anything, it can't do anything either.
+      </p>
+      <p>
+        The other cars on the road come from a class that I trained for 240 generations. It passed
+        all 60 drives of the test, so somebody out there knows the rules. When your class passes
+        the test, your own cars take their place.
+      </p>
+
+      <h2 id="maps">Towns from a real map</h2>
+      <p>
+        You type the name of a place, and Dodgem asks a search server where that is. Then it loads
+        the map around it and picks out the roads. It draws them on the mat the way you would with
+        a finger: the big roads first, then the small ones, as long as there is room for houses in
+        between. So you get streets that you know, but not every one of them, and the houses are
+        made up.
+      </p>
+      <p>
+        The map is from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, which
+        volunteers draw and keep free for everybody under the Open Database License. The search
+        runs on <a href="https://photon.komoot.io/">Photon</a>, and
+        <a href="https://openfreemap.org/">OpenFreeMap</a> sends the map, in the layout of
+        <a href="https://openmaptiles.org/">OpenMapTiles</a>.
+      </p>
+
       <h2>What these cars can't do</h2>
       <p>
         This is a toy, and it leaves out most of what makes real driving hard. The beams are never
@@ -185,8 +218,9 @@
       <p>
         Dodgem is plain JavaScript without a single library. The neural network, the learning, the
         cars and the 3D picture are all written from scratch, and the picture talks to the graphics
-        card through WebGL. The lessons run in the background on the other cores of your phone or
-        computer, so the picture stays smooth.
+        card through WebGL. There are no recordings either. The motors, the horn and the birds are
+        made of a few waves and some noise. The lessons run in the background on the other cores
+        of your phone or computer, so the picture stays smooth.
         <a href="https://github.com/Aisha-Aliyu/dodgem">Read the code on GitHub</a>.
       </p>
     </main>
