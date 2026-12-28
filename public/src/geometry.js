@@ -63,7 +63,8 @@ export function resample(line, step) {
       index++;
     }
     const gap = distance(line[index - 1], line[index]);
-    points.push(mix(line[index - 1], line[index], (target - walked) / gap));
+    // Two points on the same spot have no gap between them.
+    points.push(mix(line[index - 1], line[index], (target - walked) / (gap || 1)));
   }
   points.push(line[line.length - 1]);
   return points;

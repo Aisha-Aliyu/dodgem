@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Random } from "../public/src/random.js";
-import { plan, wander } from "../public/src/roads/route.js";
-import { survey } from "../public/src/roads/streets.js";
+import { Network } from "../public/src/roads/network.js";
+import { plan, travel } from "../public/src/roads/route.js";
+import { locate, survey } from "../public/src/roads/streets.js";
 import { LANE, Surface } from "../public/src/roads/surface.js";
 import { count, draw, line, ring, town } from "./help.js";
 
@@ -50,15 +51,27 @@ test("erasing the middle of a road leaves two roads", () => {
   assert.deepEqual(count(network), { streets: 2, junctions: 0, deadEnds: 4 });
 });
 
+test("the eraser cuts a long straight road that has only two points", () => {
+  const network = Network.from([
+    [
+      { x: -60, y: 0 },
+      { x: 60, y: 0 },
+    ],
+  ]);
+  assert.equal(network.erase({ x: 1, y: 0 }, 5), true);
+  assert.deepEqual(count(network), { streets: 2, junctions: 0, deadEnds: 4 });
+});
+
 test("no bend is sharper than a car can drive", () => {
   const { streets } = survey(draw(line([-50, -30], [0, 30], [50, -30])));
-  for (const { line: road } of streets) {
-    for (let i = 2; i < road.length - 2; i++) {
-      const before = Math.atan2(road[i].y - road[i - 2].y, road[i].x - road[i - 2].x);
-      const after = Math.atan2(road[i + 2].y - road[i].y, road[i + 2].x - road[i].x);
-      const turn = Math.abs(Math.atan2(Math.sin(after - before), Math.cos(after - before)));
-      assert.ok(4 / turn > 6, `a radius of ${(4 / turn).toFixed(1)} m`);
-    }
+  assert.equal(streets.length, 1);
+  const [{ line: road }] = streets;
+  assert.ok(road.length > 60, "the bend is still there");
+  for (let i = 2; i < road.length - 2; i++) {
+    const before = Math.atan2(road[i].y - road[i - 2].y, road[i].x - road[i - 2].x);
+    const after = Math.atan2(road[i + 2].y - road[i].y, road[i + 2].x - road[i].x);
+    const turn = Math.abs(Math.atan2(Math.sin(after - before), Math.cos(after - before)));
+    assert.ok(4 / turn > 6, `a radius of ${(4 / turn).toFixed(1)} m`);
   }
 });
 
@@ -70,7 +83,47 @@ test("the surface knows how far it is to the edge of the road", () => {
   assert.ok(surface.at(500, 500) > 10, "far away");
 });
 
-test("a route keeps to the right-hand lane", () => {
+test("a spot knows how far away the nearest road is, even past its end", () => {
+  const streets = survey(draw(line([-50, 0], [50, 0])));
+  const [{ line: road }] = streets.streets;
+  const end = Math.max(road[0].x, road[road.length - 1].x);
+  const { street, left } = locate(streets, { x: end + 25, y: 0 });
+  assert.equal(street, 0);
+  assert.ok(Math.abs(Math.abs(left) - 25) < 0.01, `${left} m`);
+});
+
+test("cars drive on the right", () => {
+  const { streets } = town(line([-60, 0], [60, 0]));
+  for (const forward of [true, false]) {
+    const route = plan(streets, [{ street: 0, forward }]);
+    for (let meters = 5; meters < route.length - 5; meters += 5) {
+      const { y } = route.at(meters);
+      const right = Math.cos(route.heading(meters)) > 0 ? -LANE / 2 : LANE / 2;
+      assert.ok(Math.abs(y - right) < 0.1, `${y} instead of ${right}`);
+    }
+  }
+});
+
+test("a route is as long as somebody needs it, also on the inside of a bend", () => {
+  const { streets } = town(ring(12));
+  for (const forward of [true, false]) {
+    const route = travel(streets, [{ street: 0, forward }], 500, new Random(1));
+    assert.ok(route.length >= 500, `only ${route.length} m`);
+  }
+});
+
+test("a road that folds back onto itself still leads somewhere", () => {
+  const folded = [-40, 0, -280, 0, -120, 0, -40, 0, 160, 0];
+  const points = [];
+  for (let i = 0; i < folded.length; i += 2)
+    points.push({ x: folded[i] / 4, y: folded[i + 1] / 4 });
+  const streets = survey(Network.from([points]));
+  const route = plan(streets, [{ street: 0, forward: true }]);
+  assert.ok(route.length > 60);
+  assert.ok([...route.x, ...route.y, ...route.cos, ...route.starts].every(Number.isFinite));
+});
+
+test("a route keeps to its lane", () => {
   const { streets, surface } = town(
     ring(50),
     line([-70, 0], [70, 0]),
@@ -80,10 +133,7 @@ test("a route keeps to the right-hand lane", () => {
   for (let seed = 0; seed < 20; seed++) {
     const random = new Random(seed);
     const street = Math.floor(random.next() * streets.streets.length);
-    const route = plan(
-      streets,
-      wander(streets, [{ street, forward: seed % 2 === 0 }], 400, random),
-    );
+    const route = travel(streets, [{ street, forward: seed % 2 === 0 }], 400, random);
     for (let meters = 0; meters < route.length; meters++) {
       const { x, y } = route.at(meters);
       assert.ok(surface.at(x, y) < -1, `seed ${seed} leaves the road after ${meters} m`);

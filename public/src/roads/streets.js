@@ -89,7 +89,7 @@ export function isDeadEnd(place) {
  * @param {Streets} streets
  * @param {Point} spot
  * @returns {{ street: number, meters: number, left: number }} how far along the street
- *   it is, and how far to the left of the middle
+ *   it is, and how far away from the middle. Left is positive, right is negative
  */
 export function locate({ streets }, spot) {
   let best = Number.POSITIVE_INFINITY;
@@ -104,7 +104,7 @@ export function locate({ streets }, spot) {
       best = gap;
       const side = (b.x - a.x) * (spot.y - a.y) - (b.y - a.y) * (spot.x - a.x);
       const meters = ((k - 1 + share) / (line.length - 1)) * length;
-      found = { street, meters, left: Math.sign(side) * gap };
+      found = { street, meters, left: side < 0 ? -gap : gap };
     }
   });
   return found;

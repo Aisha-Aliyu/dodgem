@@ -1,7 +1,7 @@
 import { Brain } from "../cars/brain.js";
 import { Car, collide } from "../cars/car.js";
 import { Eyes } from "../cars/eyes.js";
-import { plan, wander } from "../roads/route.js";
+import { travel } from "../roads/route.js";
 import { isDeadEnd, isJunction, locate } from "../roads/streets.js";
 import { LANE } from "../roads/surface.js";
 
@@ -75,7 +75,7 @@ export function topics({ streets, holes, buses }) {
 export function prepare(town, topic, random) {
   const { streets, surface } = town;
   const { leg, spot } = findStart(town, topic, random);
-  const route = plan(streets, wander(streets, [leg], spot + LESSON_LENGTH + 40, random));
+  const route = travel(streets, [leg], spot + LESSON_LENGTH + 40, random);
   // Not in the middle of a junction, if there is another way.
   const first = streets.streets[leg.street].length;
   const start = Math.min(Math.max(spot, Math.min(12, first / 3)), route.length - LESSON_LENGTH);
@@ -195,6 +195,7 @@ export class Drive {
     this.#best = start;
     const next = route.crossings.findIndex(({ stop }) => stop > start + 6);
     this.#crossing = next < 0 ? route.crossings.length : next;
+    this.#checkLight();
     this.#look();
   }
 
@@ -241,30 +242,28 @@ export class Drive {
       if (this.#idle > 9) report.mistake = "stuck";
     }
     report.meters = this.#best - lesson.start;
-    if (report.mistake !== "" || this.#step >= STEPS || this.progress > route.length - 24) {
-      this.isOver = true;
-    } else this.#look();
+    if (report.mistake === "") this.#checkLight();
+    this.isOver = report.mistake !== "" || this.#step >= STEPS || this.progress > route.length - 24;
+    if (!this.isOver) this.#look();
+  }
+
+  #checkLight() {
+    const { route, waits } = this.lesson;
+    const next = route.crossings[this.#crossing];
+    this.redLight = Number.POSITIVE_INFINITY;
+    if (next === undefined) return;
+    const gap = next.stop - this.progress;
+    if (gap < 32) this.#waited += STEP;
+    if (this.#waited <= waits[this.#crossing]) this.redLight = Math.max(0, gap - 2.2);
+    if (gap >= 1.2) return;
+    if (this.redLight < 32) this.report.mistake = "ran a red light";
+    this.#crossing++;
+    this.#waited = 0;
   }
 
   #look() {
     const { car, lesson, progress } = this;
-    const { route, waits, surface } = lesson;
-    const next = route.crossings[this.#crossing];
-    this.redLight = Number.POSITIVE_INFINITY;
-    if (next !== undefined) {
-      const gap = next.stop - progress;
-      if (gap < 32) this.#waited += STEP;
-      if (this.#waited <= waits[this.#crossing]) this.redLight = Math.max(0, gap - 2.2);
-      if (gap < 1.2) {
-        if (this.redLight < 32) {
-          this.report.mistake = "ran a red light";
-          this.isOver = true;
-          return;
-        }
-        this.#crossing++;
-        this.#waited = 0;
-      }
-    }
+    const { route, surface } = lesson;
     this.others = this.#traffic();
     this.#near = lesson.holes.filter(({ x, y }) => (x - car.x) ** 2 + (y - car.y) ** 2 < 1200);
     this.eyes.look(car, surface, route, progress, this.redLight, this.#near, this.others);

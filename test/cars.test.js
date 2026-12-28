@@ -14,9 +14,19 @@ function drive(car, wheel, pedal, seconds) {
 
 test("full throttle never gets faster than the top speed", () => {
   const car = new Car(0, 0, 0);
-  drive(car, 0, 1, 60);
-  assert.ok(car.speed > 10 && car.speed < TOP_SPEED);
+  for (let step = 0; step < 1200; step++) {
+    car.move(0, 1, 0.05);
+    assert.ok(car.speed < TOP_SPEED, `${car.speed} m/s`);
+  }
+  assert.ok(car.speed > 10);
   assert.equal(car.y, 0);
+});
+
+test("a wheel in a pothole counts, brushing its edge doesn't", () => {
+  const car = new Car(0, 0, 0);
+  assert.equal(car.drivesOver({ x: 1, y: 0.9, radius: 0.55 }), true);
+  assert.equal(car.drivesOver({ x: 1, y: 1.4, radius: 0.55 }), false);
+  assert.equal(car.drivesOver({ x: 4, y: 0.9, radius: 0.55 }), false);
 });
 
 test("the brakes stop a car and don't make it drive backwards", () => {

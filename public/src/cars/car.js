@@ -73,7 +73,11 @@ export class Car {
     return worst;
   }
 
-  /** @param {{ x: number, y: number, radius: number }} hole */
+  /**
+   * True when a wheel drops into a pothole. Brushing its edge is fine.
+   *
+   * @param {{ x: number, y: number, radius: number }} hole
+   */
   drivesOver(hole) {
     const dx = hole.x - this.x;
     const dy = hole.y - this.y;

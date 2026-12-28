@@ -1,5 +1,5 @@
 import { Network } from "../roads/network.js";
-import { buildTown, placeHole, toDraft } from "./plan.js";
+import { buildTown, placeBus, placeHole, toDraft } from "./plan.js";
 
 /** @typedef {import("../geometry.js").Point} Point */
 
@@ -82,9 +82,8 @@ export function sampleDraft(name) {
     const hole = placeHole(streets, { x, y }, placed);
     if (hole !== undefined) placed.push(hole);
   }
-  return toDraft(
-    network,
-    placed,
-    buses.map(([x, y]) => ({ x, y })),
-  );
+  const parked = buses
+    .map(([x, y]) => placeBus(streets, { x, y }))
+    .filter((bus) => bus !== undefined);
+  return toDraft(network, placed, parked);
 }

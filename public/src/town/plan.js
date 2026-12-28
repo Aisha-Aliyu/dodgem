@@ -39,6 +39,25 @@ export function buildTown(network, holes, buses) {
 const HOLE = 0.55;
 
 /**
+ * A spot beside the middle of a street. It lies on the same grid as the roads,
+ * so it is still there after the town was saved.
+ *
+ * @param {import("../roads/streets.js").Street} street
+ * @param {number} meters along the street
+ * @param {number} left of the middle, in meters
+ * @returns {Point}
+ */
+function beside({ line, length }, meters, left) {
+  const k = Math.min(line.length - 2, Math.round((meters / length) * (line.length - 1)));
+  const [a, b] = [line[k], line[k + 1]];
+  const gap = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  return {
+    x: Math.round(4 * (a.x - ((b.y - a.y) / gap) * left)) / 4,
+    y: Math.round(4 * (a.y + ((b.x - a.x) / gap) * left)) / 4,
+  };
+}
+
+/**
  * Puts a pothole where somebody points, but so that a car has a chance to get
  * around it: on one side of the lane, and not in a junction.
  *
@@ -54,25 +73,27 @@ export function placeHole(streets, spot, others) {
   if (street === undefined || Math.abs(found.left) > LANE + 2 || street.length < 2 * margin + 1)
     return;
   const meters = Math.min(street.length - margin, Math.max(margin, found.meters));
-  const k = Math.min(
-    street.line.length - 2,
-    Math.round((meters / street.length) * (street.line.length - 1)),
-  );
-  const [a, b] = [street.line[k], street.line[k + 1]];
-  const gap = Math.hypot(b.x - a.x, b.y - a.y);
   const middle = LANE / 2;
   const aside = Math.abs(found.left) - middle;
   const push = Math.min(1.15, Math.max(0.65, Math.abs(aside))) * (aside < 0 ? -1 : 1);
   const left = (found.left < 0 ? -1 : 1) * (middle + push);
-  // On the same grid as the roads, so it is still there after the town was saved.
-  const hole = {
-    x: Math.round(4 * (a.x - ((b.y - a.y) / gap) * left)) / 4,
-    y: Math.round(4 * (a.y + ((b.x - a.x) / gap) * left)) / 4,
-    radius: HOLE,
-  };
+  const hole = { ...beside(street, meters, left), radius: HOLE };
   // Two holes right after each other leave no way through.
   if (others.some((other) => Math.hypot(other.x - hole.x, other.y - hole.y) < 9)) return;
   return hole;
+}
+
+/**
+ * Puts a danfo into the lane that somebody points at.
+ *
+ * @param {import("../roads/streets.js").Streets} streets
+ * @param {Point} spot
+ * @returns {Point | undefined} nothing when there is no road
+ */
+export function placeBus(streets, spot) {
+  const { street, meters, left } = locate(streets, spot);
+  if (streets.streets.length === 0 || Math.abs(left) > LANE + 3) return;
+  return beside(streets.streets[street], meters, left < 0 ? -LANE / 2 : LANE / 2);
 }
 
 /**

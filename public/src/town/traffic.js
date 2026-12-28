@@ -1,7 +1,7 @@
 import { Brain, WEIGHTS } from "../cars/brain.js";
 import { Car, collide, LENGTH } from "../cars/car.js";
 import { Eyes, SIGHT } from "../cars/eyes.js";
-import { plan, wander } from "../roads/route.js";
+import { travel } from "../roads/route.js";
 import { locate } from "../roads/streets.js";
 import { Lights } from "./lights.js";
 
@@ -49,7 +49,7 @@ class Traveler {
   constructor(streets, leg, spot, random) {
     this.#streets = streets;
     this.#random = random;
-    this.route = plan(streets, wander(streets, [leg], spot + PLAN, random));
+    this.route = travel(streets, [leg], spot + PLAN, random);
     this.jump(spot);
   }
 
@@ -58,6 +58,11 @@ class Traveler {
     this.progress = meters;
     const next = this.route.crossings.findIndex(({ stop }) => stop > meters);
     this.crossing = next < 0 ? this.route.crossings.length : next;
+  }
+
+  /** Tells the lights if this car is on a junction. @param {Lights} lights */
+  occupy(lights) {
+    if (this.isInJunction) lights.enter(this.route.crossings[this.crossing - 1].place);
   }
 
   get isInJunction() {
@@ -71,7 +76,7 @@ class Traveler {
    * @param {readonly Neighbor[]} others
    */
   redLight(lights, others) {
-    if (this.isInJunction) lights.enter(this.route.crossings[this.crossing - 1].place);
+    this.occupy(lights);
     const next = this.route.crossings[this.crossing];
     if (next === undefined) return Number.POSITIVE_INFINITY;
     const meters = next.stop - this.progress;
@@ -123,8 +128,7 @@ class Traveler {
     const leg = route.starts.findLastIndex((start) => start <= progress);
     const kept = Math.max(0, leg - 1);
     const guess = progress - route.starts[kept];
-    const legs = wander(this.#streets, route.legs.slice(kept), guess + PLAN, this.#random);
-    this.route = plan(this.#streets, legs);
+    this.route = travel(this.#streets, route.legs.slice(kept), guess + PLAN, this.#random);
     let best = { meters: guess, gap: Number.POSITIVE_INFINITY };
     for (let meters = Math.max(0, guess - 12); meters < guess + 12; meters++) {
       const spot = this.route.at(meters);
@@ -203,6 +207,8 @@ export class Learner {
     this.bounce = Math.max(0, this.bounce - 3 * TICK);
     this.#remember();
     if (this.state === "crashed") {
+      // It still blocks the junction, until the hand has taken it away.
+      this.traveler.occupy(lights);
       this.car.speed *= 0.8;
       this.car.move(0, -1, TICK);
       return;

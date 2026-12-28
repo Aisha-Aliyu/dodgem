@@ -7,6 +7,8 @@ export const MAT = 80;
 
 /** Meters between two points of a road. */
 const SPACING = 5;
+/** Points further apart than this get new ones in between, so the eraser never misses a road. */
+const WIDEST_GAP = 9;
 /** A stroke that comes this close to a road becomes part of it. */
 const SNAP = 8;
 /** Two junctions closer than this become one, because cars need room to stop between them. */
@@ -44,14 +46,17 @@ export class Network {
     /** @type {Map<string, number>} */
     const ids = new Map();
     for (const line of lines) {
+      /** @type {number | undefined} */
       let last;
-      for (const point of line) {
+      line.forEach((point, i) => {
+        // Roads only meet at their ends. Anywhere else, two points can share a spot by chance.
+        const isEnd = i === 0 || i === line.length - 1;
         const key = `${point.x} ${point.y}`;
-        const id = ids.get(key) ?? network.#add(point);
-        ids.set(key, id);
+        const id = (isEnd ? ids.get(key) : undefined) ?? network.#add(point);
+        if (isEnd) ids.set(key, id);
         if (last !== undefined) network.#link(last, id);
         last = id;
-      }
+      });
     }
     network.#tidyUp();
     return network;
@@ -114,9 +119,38 @@ export class Network {
    * The roads as lines of point ids, cut at every junction and dead end. In a
    * ring without junctions, the first id is also the last.
    *
+   * Their order and direction only depend on where the roads are. The same town
+   * would give other lessons after it was saved, if they depended on how it was drawn.
+   *
    * @returns {number[][]}
    */
   chains() {
+    /** @param {number} a @param {number} b */
+    const compare = (a, b) => this.at(a).x - this.at(b).x || this.at(a).y - this.at(b).y;
+    /** @param {readonly number[]} a @param {readonly number[]} b */
+    const compareAll = (a, b) => {
+      for (let i = 0; i < Math.min(a.length, b.length); i++) {
+        const order = compare(a[i], b[i]);
+        if (order !== 0) return order;
+      }
+      return a.length - b.length;
+    };
+    return this.#walk()
+      .map((chain) => {
+        const isRing = chain[0] === chain[chain.length - 1] && this.#degree(chain[0]) === 2;
+        if (isRing) {
+          const loop = chain.slice(1);
+          const start = loop.indexOf(loop.reduce((a, b) => (compare(b, a) < 0 ? b : a)));
+          chain = [...loop.slice(start), ...loop.slice(0, start + 1)];
+        }
+        const back = [...chain].reverse();
+        return compareAll(back, chain) < 0 ? back : chain;
+      })
+      .sort(compareAll);
+  }
+
+  /** The same roads, in any order. @returns {number[][]} */
+  #walk() {
     /** @type {number[][]} */
     const chains = [];
     /** @type {Set<string>} */
@@ -224,7 +258,8 @@ export class Network {
   #tidyUp() {
     for (;;) {
       for (const id of [...this.points.keys()]) if (this.#degree(id) === 0) this.#remove(id);
-      this.#roundCorners();
+      do this.#roundCorners();
+      while (this.#fillGaps());
       const chain = this.chains().find((ids) => this.#isTooShort(ids));
       if (chain === undefined) return;
       const first = chain[0];
@@ -254,6 +289,27 @@ export class Network {
       }
       if (!isSharp) return;
     }
+  }
+
+  /** @returns {boolean} true when there were any */
+  #fillGaps() {
+    const before = this.points.size;
+    for (const [a, others] of [...this.links]) {
+      for (const b of [...others]) {
+        const gap = distance(this.at(a), this.at(b));
+        if (a > b || gap <= WIDEST_GAP) continue;
+        this.#unlink(a, b);
+        const pieces = Math.ceil(gap / WIDEST_GAP);
+        let last = a;
+        for (let k = 1; k < pieces; k++) {
+          const id = this.#add(mix(this.at(a), this.at(b), k / pieces));
+          this.#link(last, id);
+          last = id;
+        }
+        this.#link(last, b);
+      }
+    }
+    return this.points.size > before;
   }
 
   /** @param {readonly number[]} chain */

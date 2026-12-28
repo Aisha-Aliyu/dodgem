@@ -4,7 +4,7 @@ import { MOST_BUSES, MOST_HOLES } from "./plan.js";
 
 /** The first number of every link. It changes when the format does. */
 const VERSION = 1;
-/** Nobody can draw more than this by hand, so a link with more is broken or made up. */
+/** A town can't have more than this, so a link with more is broken or made up. */
 const MOST_ROADS = 80;
 const MOST_POINTS = 1200;
 /** All roads together, in quarter meters. More than this would freeze the page for a while. */
@@ -93,6 +93,11 @@ export function fromText(text) {
     if (error instanceof RangeError) return undefined;
     throw error;
   }
+}
+
+/** False for a town that is so big that nobody could open a link to it. @param {Draft} draft */
+export function fits(draft) {
+  return fromText(toText(draft)) !== undefined;
 }
 
 /** @param {readonly (readonly number[])[]} roads */

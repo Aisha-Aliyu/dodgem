@@ -1,7 +1,15 @@
+import { distance } from "../geometry.js";
 import { Network } from "../roads/network.js";
-import { locate } from "../roads/streets.js";
-import { LANE } from "../roads/surface.js";
-import { buildTown, fromDraft, MOST_BUSES, MOST_HOLES, placeHole, toDraft } from "./plan.js";
+import { fits } from "./link.js";
+import {
+  buildTown,
+  fromDraft,
+  MOST_BUSES,
+  MOST_HOLES,
+  placeBus,
+  placeHole,
+  toDraft,
+} from "./plan.js";
 
 /** @typedef {import("../geometry.js").Point} Point */
 /** @typedef {import("../learning/lesson.js").Hole} Hole */
@@ -21,20 +29,24 @@ const RUBBER = 5;
 export class Editor {
   /** @type {Plan} */
   #plan;
-  /** @type {Plan[]} */
-  #history = [];
+  /** @type {Town} */
+  town;
+  /** @type {Draft[]} */
+  #history;
   /** What was there before the finger came down. @type {Plan | undefined} */
   #before;
   /** @type {Point[]} */
   #stroke = [];
-  /** @type {Town} */
-  town;
 
-  /** @param {Draft} draft */
-  constructor(draft) {
-    this.#plan = fromDraft(draft);
-    const { network, holes, buses } = this.#plan;
-    this.town = buildTown(network, holes, buses);
+  /**
+   * @param {Draft} draft
+   * @param {readonly Draft[]} [history] what undo brings back, the newest one last
+   */
+  constructor(draft, history = []) {
+    const { plan, town } = settle(fromDraft(draft));
+    this.#plan = plan;
+    this.town = town;
+    this.#history = [...history];
   }
 
   /** The line that a finger is drawing right now. */
@@ -50,8 +62,14 @@ export class Editor {
     return this.#history.length > 0;
   }
 
+  /** @returns {readonly Draft[]} */
+  get history() {
+    return this.#history;
+  }
+
+  /** The town without what a finger is still busy with. */
   get draft() {
-    const { network, holes, buses } = this.#plan;
+    const { network, holes, buses } = this.#before ?? this.#plan;
     return toDraft(network, holes, buses);
   }
 
@@ -83,7 +101,7 @@ export class Editor {
   preview() {
     if (this.#before === undefined || this.#stroke.length < 2) return;
     const network = this.#before.network.copy();
-    if (network.draw(this.#stroke)) this.#change({ ...this.#before, network });
+    if (network.draw(this.#stroke)) this.#rebuild({ ...this.#before, network });
   }
 
   /**
@@ -101,65 +119,78 @@ export class Editor {
     let advice = "";
     if (tool === "road") {
       const network = before.network.copy();
-      if (network.draw(stroke)) this.#change({ ...before, network });
+      if (network.draw(stroke)) this.#rebuild({ ...before, network });
       else {
-        this.#change(before);
+        this.#restore(before);
         advice = stroke.length < 3 ? "Hold your finger down and draw." : "That road was too short.";
       }
     } else if (tool === "hole") advice = this.#tapHole(spot);
     else if (tool === "bus") advice = this.#tapBus(spot);
-    if (this.#plan !== before) this.#remember(before);
+    if (this.#plan === before) return advice;
+    if (!fits(this.draft)) {
+      this.#restore(before);
+      return "This town is full. There is no room for more roads.";
+    }
+    this.#remember(before);
     return advice;
   }
 
   /** Forgets what the finger was doing. */
   cancel() {
-    if (this.#before !== undefined) this.#change(this.#before);
+    if (this.#before !== undefined) this.#restore(this.#before);
     this.#before = undefined;
     this.#stroke = [];
   }
 
   undo() {
     const last = this.#history.pop();
-    if (last !== undefined) this.#change(last);
+    if (last !== undefined) this.#rebuild(fromDraft(last));
   }
 
   clear() {
     this.#remember(this.#plan);
-    this.#change({ network: new Network(), holes: [], buses: [] });
+    this.#rebuild({ network: new Network(), holes: [], buses: [] });
   }
 
-  /** @param {Draft} draft */
+  /**
+   * @param {Draft} draft
+   * @returns {boolean} false when it is too big
+   */
   load(draft) {
-    this.#remember(this.#plan);
-    this.#change(fromDraft(draft));
+    this.cancel();
+    const before = this.#plan;
+    this.#rebuild(fromDraft(draft));
+    if (!fits(this.draft)) {
+      this.#restore(before);
+      return false;
+    }
+    this.#remember(before);
+    return true;
   }
 
   /** @param {Plan} plan */
-  #remember(plan) {
-    this.#history.push(plan);
+  #remember({ network, holes, buses }) {
+    this.#history.push(toDraft(network, holes, buses));
     if (this.#history.length > MEMORY) this.#history.shift();
   }
 
-  /** @param {Plan} plan */
-  #change({ network, holes, buses }) {
-    if (network === this.#plan.network) {
-      this.#plan = { network, holes, buses };
-      this.town = { ...this.town, holes, buses };
-      return;
-    }
-    // Potholes and danfos go when their road goes.
-    const town = buildTown(network, [], []);
-    /** @type {Hole[]} */
-    const placed = [];
-    for (const { x, y } of holes) {
-      const hole = placeHole(town.streets, { x, y }, placed);
-      if (hole !== undefined) placed.push(hole);
-    }
-    /** @param {Point} spot */
-    const isOnRoad = (spot) => !network.isEmpty && Math.abs(locate(town.streets, spot).left) < LANE;
-    this.#plan = { network, holes: placed, buses: buses.filter(isOnRoad) };
-    this.town = { ...town, holes: this.#plan.holes, buses: this.#plan.buses };
+  /** The roads are different. @param {Plan} plan */
+  #rebuild(plan) {
+    ({ plan: this.#plan, town: this.town } = settle(plan));
+  }
+
+  /** The roads are the same, but something on them changed. @param {Partial<Plan>} change */
+  #replace(change) {
+    this.#plan = { ...this.#plan, ...change };
+    const { holes, buses } = this.#plan;
+    this.town = { ...this.town, holes, buses };
+  }
+
+  /** Everything is exactly as it was before. @param {Plan} plan */
+  #restore(plan) {
+    if (plan === this.#plan) return;
+    this.#plan = plan;
+    this.town = buildTown(plan.network, plan.holes, plan.buses);
   }
 
   /** @param {Point} from @param {Point} to */
@@ -172,7 +203,7 @@ export class Editor {
       const spot = { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
       if (network.erase(spot, RUBBER)) isGone = true;
     }
-    if (isGone) this.#change({ ...this.#plan, network });
+    if (isGone) this.#rebuild({ ...this.#plan, network });
   }
 
   /** @param {Point} spot */
@@ -180,14 +211,14 @@ export class Editor {
     const { holes } = this.#plan;
     const near = nearest(holes, spot);
     if (near !== undefined) {
-      this.#change({ ...this.#plan, holes: holes.filter((hole) => hole !== near) });
+      this.#replace({ holes: holes.filter((hole) => hole !== near) });
       return "";
     }
     if (this.isEmpty) return "A pothole needs a road first.";
     if (holes.length >= MOST_HOLES) return "That's enough potholes, even for this town.";
     const hole = placeHole(this.town.streets, spot, holes);
     if (hole === undefined) return "No room for a pothole there. Try the middle of a longer road.";
-    this.#change({ ...this.#plan, holes: [...holes, hole] });
+    this.#replace({ holes: [...holes, hole] });
     return "";
   }
 
@@ -196,16 +227,40 @@ export class Editor {
     const { buses } = this.#plan;
     const near = nearest(buses, spot);
     if (near !== undefined) {
-      this.#change({ ...this.#plan, buses: buses.filter((bus) => bus !== near) });
+      this.#replace({ buses: buses.filter((bus) => bus !== near) });
       return "";
     }
     if (this.isEmpty) return "A danfo needs a road first.";
     if (buses.length >= MOST_BUSES) return "More danfos than this would block the whole town.";
-    if (Math.abs(locate(this.town.streets, spot).left) > LANE + 3)
-      return "Tap on a road to put a danfo there.";
-    this.#change({ ...this.#plan, buses: [...buses, spot] });
+    const bus = placeBus(this.town.streets, spot);
+    if (bus === undefined) return "Tap on a road to put a danfo there.";
+    this.#replace({ buses: [...buses, bus] });
     return "";
   }
+}
+
+/**
+ * Builds a town from a plan. Potholes and danfos follow their road when it moves
+ * a little, and they go when it goes.
+ *
+ * @param {Plan} plan
+ * @returns {{ plan: Plan, town: Town }}
+ */
+function settle({ network, holes, buses }) {
+  const town = buildTown(network, [], []);
+  for (const hole of holes) stay(town.holes, hole, placeHole(town.streets, hole, town.holes));
+  for (const bus of buses) stay(town.buses, bus, placeBus(town.streets, bus));
+  return { plan: { network, holes: town.holes, buses: town.buses }, town };
+}
+
+/**
+ * @template {Point} Thing
+ * @param {Thing[]} things
+ * @param {Thing} thing
+ * @param {Thing | undefined} place where it would be if somebody put it there now
+ */
+function stay(things, thing, place) {
+  if (place !== undefined) things.push(distance(thing, place) < 0.5 ? thing : place);
 }
 
 /**

@@ -41,12 +41,9 @@ export class Route {
     /** The direction of the lane at every meter, as the two sides of a triangle. */
     this.cos = new Float64Array(path.length);
     this.sin = new Float64Array(path.length);
-    path.forEach((_, i) => {
-      const a = path[Math.max(0, i - 1)];
-      const b = path[Math.min(path.length - 1, i + 1)];
-      const length = distance(a, b);
-      this.cos[i] = (b.x - a.x) / length;
-      this.sin[i] = (b.y - a.y) / length;
+    directions(path).forEach(({ x, y }, i) => {
+      this.cos[i] = x;
+      this.sin[i] = y;
     });
   }
 
@@ -104,6 +101,24 @@ export class Route {
   }
 }
 
+/**
+ * Which way a line goes at each of its points, as arrows with a length of one.
+ *
+ * @param {readonly Point[]} line
+ * @returns {Point[]}
+ */
+function directions(line) {
+  let last = { x: 1, y: 0 };
+  return line.map((_, i) => {
+    const a = line[Math.max(0, i - 1)];
+    const b = line[Math.min(line.length - 1, i + 1)];
+    const length = distance(a, b);
+    // Where a road folds back onto itself there is no direction, so the last one has to do.
+    if (length > 0) last = { x: (b.x - a.x) / length, y: (b.y - a.y) / length };
+    return last;
+  });
+}
+
 /** How far from the middle of a junction a car leaves its lane to turn. */
 export const TURN = 9;
 /** Two roads need at least this angle between them, or cars can't turn from one into the other. */
@@ -120,7 +135,7 @@ const CIRCLE = 5.8;
  * @param {Random} random
  * @returns {Leg[]}
  */
-export function wander(streets, start, meters, random) {
+function wander(streets, start, meters, random) {
   const legs = [...start];
   let total = legs.reduce((sum, { street }) => sum + streets.streets[street].length, 0);
   while (total < meters) {
@@ -139,6 +154,27 @@ export function wander(streets, start, meters, random) {
     total += streets.streets[arm.street].length;
   }
   return legs;
+}
+
+/**
+ * A route that starts with these streets and goes on for at least this many meters.
+ *
+ * @param {Streets} streets
+ * @param {readonly Leg[]} start
+ * @param {number} meters
+ * @param {Random} random
+ * @returns {Route}
+ */
+export function travel(streets, start, meters, random) {
+  let legs = wander(streets, start, meters, random);
+  let route = plan(streets, legs);
+  // The lane on the inside of a bend is shorter than the street.
+  while (route.length < meters) {
+    const walked = legs.reduce((sum, { street }) => sum + streets.streets[street].length, 0);
+    legs = wander(streets, legs, walked + meters - route.length, random);
+    route = plan(streets, legs);
+  }
+  return route;
 }
 
 /**
@@ -208,15 +244,8 @@ export function plan(streets, legs) {
  * @param {number} gap
  */
 function beside(line, gap) {
-  return line.map((point, i) => {
-    const a = line[Math.max(0, i - 1)];
-    const b = line[Math.min(line.length - 1, i + 1)];
-    const length = distance(a, b);
-    return {
-      x: point.x + ((b.y - a.y) / length) * gap,
-      y: point.y - ((b.x - a.x) / length) * gap,
-    };
-  });
+  const along = directions(line);
+  return line.map(({ x, y }, i) => ({ x: x + along[i].y * gap, y: y - along[i].x * gap }));
 }
 
 /**
