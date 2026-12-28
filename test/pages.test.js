@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import { test } from "node:test";
+
+const PUBLIC = new URL("../public/", import.meta.url);
+const SITE = "https://dodgem.vercel.app";
+
+/** @param {string} name */
+const read = (name) => readFile(new URL(name, PUBLIC), "utf8");
+
+/** @param {string} text @param {RegExp} pattern */
+const all = (text, pattern) => [...text.matchAll(pattern)].map(([, found]) => found);
+
+test("the browser can fetch all files of the game at the same time", async () => {
+  const listed = all(await read("index.html"), /rel="modulepreload" href="([^"]+)"/g);
+  const files = ["/src/main.js"];
+  for (const file of files) {
+    for (const name of all(await read(file.slice(1)), /^(?:import|\}) .*?"(\.[^"]+)";$/gm)) {
+      const { pathname } = new URL(name, new URL(file, SITE));
+      if (!files.includes(pathname)) files.push(pathname);
+    }
+  }
+  assert.ok(files.length > 30);
+  assert.deepEqual(listed.sort(), files.slice(1).sort());
+});
+
+test("every page tells search engines what it is", async () => {
+  const names = (await readdir(PUBLIC)).filter((name) => name.endsWith(".html"));
+  const sitemap = all(await read("sitemap.xml"), /<loc>([^<]+)<\/loc>/g);
+  const addresses = [];
+  for (const name of names.filter((name) => name !== "404.html")) {
+    const page = await read(name);
+    const [title] = all(page, /<title>([^<]+)<\/title>/g);
+    const [description] = all(page, /name="description" content="([^"]+)"/g);
+    const [address] = all(page, /rel="canonical" href="([^"]+)"/g);
+    assert.ok(title.length <= 60, `${name}: the title has ${title.length} letters`);
+    assert.ok(description.length <= 160, `${name}: the description has ${description.length}`);
+    assert.equal(address, SITE + (name === "index.html" ? "/" : `/${name.replace(".html", "")}`));
+    addresses.push(address);
+  }
+  assert.deepEqual(addresses.sort(), sitemap.sort());
+});
+
+test("no page has a script or a style that the security policy would block", async () => {
+  for (const name of (await readdir(PUBLIC)).filter((name) => name.endsWith(".html"))) {
+    const page = await read(name);
+    assert.doesNotMatch(page, /<style|\sstyle="|\son\w+="|javascript:/, name);
+    for (const [tag] of page.matchAll(/<script[^>]*>/g))
+      assert.match(tag, /src="\/|ld\+json/, name);
+  }
+});
