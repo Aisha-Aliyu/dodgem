@@ -48,7 +48,7 @@ export class DrawPanel {
   pick(tool) {
     this.tool = tool;
     for (const input of this.#tools) input.checked = input.value === tool;
-    this.#refresh();
+    this.refresh();
   }
 
   /**
@@ -60,15 +60,15 @@ export class DrawPanel {
     if (phase === "start") {
       this.#isDrawing = true;
       editor.start(this.tool, spot);
-      this.#refresh();
+      this.refresh();
     } else if (phase === "move") {
       editor.move(this.tool, spot, this.#last);
       this.#hasMoved = true;
     } else {
       this.#isDrawing = false;
       this.#hasMoved = false;
-      this.#refresh(phase === "end" ? editor.finish(this.tool, spot) : "");
       if (phase === "cancel") editor.cancel();
+      this.refresh(phase === "end" ? editor.finish(this.tool, spot) : "");
     }
     this.#last = spot;
     if (this.tool === "erase" || !this.#isDrawing) this.#changed();
@@ -94,11 +94,12 @@ export class DrawPanel {
   /** @param {() => void} change */
   #edit(change) {
     change();
-    this.#refresh();
+    this.refresh();
     this.#changed();
   }
 
-  #refresh(advice = "") {
+  /** Says what to do, and turns the buttons on that make sense right now. */
+  refresh(advice = "") {
     const { isEmpty, canUndo } = this.#editor;
     const isLost = isEmpty && this.tool !== "road";
     say(this.#hint, advice || (isLost ? "Draw a road first." : HINTS[this.tool]));

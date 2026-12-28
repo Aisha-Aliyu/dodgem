@@ -39,7 +39,12 @@ export class RidePanel {
     // A crashed car is gone after a while. Then it's time for another one.
     if (this.rider === undefined || !traffic.learners.includes(this.rider)) this.next(traffic);
     const { rider } = this;
-    if (rider === undefined) return;
+    if (rider === undefined) {
+      say(this.#title, "There is no car on the road right now.");
+      say(this.#speed, "0");
+      this.#brain.clear();
+      return;
+    }
     this.#brain.draw(rider.brain, rider.eyes.senses);
     if (now < this.#changeAt) return;
     this.#changeAt = now + READING_TIME;

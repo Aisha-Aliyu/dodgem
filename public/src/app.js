@@ -3,7 +3,7 @@ import { Rooms } from "./learning/rooms.js";
 import { School } from "./learning/school.js";
 import { Random } from "./random.js";
 import { MAT } from "./roads/network.js";
-import { load, save } from "./storage.js";
+import { isOutdated, load, save } from "./storage.js";
 import { Editor } from "./town/editor.js";
 import { fromText, toText } from "./town/link.js";
 import { sampleDraft } from "./town/samples.js";
@@ -87,6 +87,10 @@ export class App {
   #look = 0;
   #savedAt = 0;
   #newsAt = 0;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  #toastTimer;
+  /** True once this tab gives way to what another one has saved. */
+  #isLeaving = false;
 
   /**
    * @param {Engine} engine
@@ -99,14 +103,14 @@ export class App {
     engine.setPrint(printMat(MAT, MAT_EDGE));
 
     this.#school = new School(this.#random.fork());
-    const memory = load();
-    this.#editor = new Editor(memory?.draft ?? sampleDraft("city"));
-    if (memory !== undefined) {
-      Object.assign(this.#school.evolution, memory.brain);
-      for (const [topic, share] of Object.entries(memory.skills)) {
+    const { draft, history, knowledge } = load();
+    this.#editor = new Editor(draft ?? sampleDraft("city"), history);
+    if (knowledge !== undefined) {
+      Object.assign(this.#school.evolution, knowledge.brain);
+      for (const [topic, share] of Object.entries(knowledge.skills)) {
         this.#school.skills.set(/** @type {Topic} */ (topic), share);
       }
-      this.#hasLicense = memory.hasLicense;
+      this.#hasLicense = knowledge.hasLicense;
     }
     this.#traffic = this.#sendCars();
     this.#draw = new DrawPanel(this.#editor, () => {
@@ -123,7 +127,7 @@ export class App {
         this.#open("draw");
       },
     );
-    this.#openLink();
+    if (this.#openLink() && draft !== undefined) this.#explainUndo();
   }
 
   start() {
@@ -175,11 +179,15 @@ export class App {
     // The back button of a phone leads back to the town.
     window.addEventListener("popstate", ({ state }) => this.#enter(state?.mode ?? "learn"));
     window.addEventListener("hashchange", () => {
-      if (this.#openLink()) this.#enter("learn");
+      if (!this.#openLink()) return;
+      this.#enter("learn");
+      this.#explainUndo();
     });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) this.#save();
+      else this.#catchUp();
     });
+    window.addEventListener("focus", () => this.#catchUp());
     const observer = new ResizeObserver(() => {
       this.#needsFit = true;
     });
@@ -243,6 +251,7 @@ export class App {
     if (before === "draw" || mode === "draw") this.#traffic = this.#sendCars();
     if (mode === "test") this.#takeTest();
     else this.#showTown();
+    if (mode === "draw") this.#draw.refresh();
     if (mode === "ride") this.#ride.next(this.#traffic);
     find(`#${mode}`).focus({ preventScroll: true });
     this.#clock = 0;
@@ -267,13 +276,16 @@ export class App {
   }
 
   async #takeTest() {
-    const { evolution, skills } = this.#school;
-    const { average } = evolution;
+    const school = this.#school;
+    const { skills } = school;
+    const { average } = school.evolution;
     const atHome = new Map(
       topics(this.#editor.town).map((topic) => [topic, skills.get(topic) ?? 0]),
     );
     try {
-      if (await this.#test.take(average, this.#rooms.examine(average), atHome)) {
+      const didPass = await this.#test.take(average, this.#rooms.examine(average), atHome);
+      // Cars that had to forget everything in the meantime don't get the license of the old ones.
+      if (didPass && school === this.#school) {
         this.#hasLicense = true;
         this.#save();
       }
@@ -336,24 +348,38 @@ export class App {
 
   #save() {
     this.#savedAt = performance.now();
-    const { evolution, skills } = this.#school;
-    save({
-      draft: this.#editor.draft,
-      brain: evolution,
-      skills: Object.fromEntries(skills),
+    // With two tabs, the one that somebody uses is right.
+    if (this.#isLeaving || (!document.hasFocus() && isOutdated())) return;
+    save(this.#editor, {
+      brain: this.#school.evolution,
+      skills: Object.fromEntries(this.#school.skills),
       hasLicense: this.#hasLicense,
     });
+  }
+
+  /** Somebody comes back to this tab after they played in another one. */
+  #catchUp() {
+    if (document.hidden || !isOutdated()) return;
+    this.#isLeaving = true;
+    location.reload();
   }
 
   /** Opens the town from the address, if there is one. */
   #openLink() {
     const text = new URLSearchParams(location.hash.slice(1)).get("town");
-    const draft = text === null ? undefined : fromText(text);
-    if (draft === undefined) return false;
+    if (text === null) return false;
     history.replaceState(null, "", location.pathname);
-    this.#editor.load(draft);
+    const draft = fromText(text);
+    if (draft === undefined || !this.#editor.load(draft)) {
+      this.#toast("There is no town in that link");
+      return false;
+    }
     this.#traffic = this.#sendCars();
     return true;
+  }
+
+  #explainUndo() {
+    this.#toast("To get your own town back, tap Draw roads and then Undo");
   }
 
   async #share() {
@@ -381,7 +407,11 @@ export class App {
     const toast = find("[data-toast]");
     toast.textContent = text;
     toast.classList.add("is-shown");
-    setTimeout(() => toast.classList.remove("is-shown"), 2200);
+    clearTimeout(this.#toastTimer);
+    this.#toastTimer = setTimeout(
+      () => toast.classList.remove("is-shown"),
+      1600 + 60 * text.length,
+    );
   }
 
   /** @param {Town} [town] */

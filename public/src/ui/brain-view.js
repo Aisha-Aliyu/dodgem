@@ -28,14 +28,18 @@ export class BrainView {
     this.#pen = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
   }
 
+  clear() {
+    this.#pen.clearRect(0, 0, this.#canvas.width, this.#canvas.height);
+  }
+
   /**
    * @param {Brain} brain
    * @param {Float32Array} senses
    */
   draw(brain, senses) {
+    this.clear();
     const pen = this.#pen;
-    const { width, height } = this.#canvas;
-    pen.clearRect(0, 0, width, height);
+    const { height } = this.#canvas;
     const [left, middle, right] = [128, 330, 512];
     /** @type {{ x: number, y: number }[]} */
     const inputs = [];

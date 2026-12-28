@@ -31,6 +31,8 @@ export class TestPanel {
   #queue = [];
   /** @type {Tool} */
   #tool = "road";
+  /** How many tests there were. */
+  #count = 0;
 
   /**
    * @param {(town: Town) => void} show puts the roads of the test on the mat
@@ -48,6 +50,7 @@ export class TestPanel {
    * @returns {Promise<boolean>} whether they passed
    */
   async take(weights, exam, skills) {
+    const count = ++this.#count;
     this.#weights = weights.slice();
     this.#results = undefined;
     this.#sheet.clear();
@@ -55,6 +58,8 @@ export class TestPanel {
     say(this.#verdict, "Ten drives for every exercise, on roads these cars have never seen.");
     this.watch("bends");
     const results = await exam;
+    // Somebody left, came back and started another test before this one was over.
+    if (count !== this.#count) return false;
     this.#results = results;
     this.#sheet.show(results);
     const { text, wish } = verdict(results, skills);
