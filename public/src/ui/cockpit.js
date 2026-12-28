@@ -86,8 +86,8 @@ export class Cockpit {
   #use(feet) {
     const player = this.#player;
     if (player === undefined) return;
-    // Whoever steps on a pedal wants to drive.
-    if (player.isAutopilot) this.#engage(false);
+    // Whoever steps on a pedal wants to drive. Letting go of one means nothing.
+    if (player.isAutopilot && (feet.gas || feet.brake)) this.#engage(false);
     Object.assign(player.hands, feet);
     this.#root.classList.add("knows-pedals");
   }
@@ -110,9 +110,16 @@ export class Cockpit {
     if (this.#player === undefined) return;
     this.#player.isAutopilot = isOn;
     if (isOn) this.#shift(false);
+    this.#push(0, 0);
     this.#autopilot.setAttribute("aria-pressed", String(isOn));
     this.#mind.hidden = !isOn;
     this.#map.hidden = isOn;
+  }
+
+  /** What the pedals look like. @param {number} gas @param {number} brake */
+  #push(gas, brake) {
+    this.#gas.classList.toggle("is-down", gas > 0);
+    this.#brake.classList.toggle("is-down", brake > 0);
   }
 
   /**
@@ -124,8 +131,8 @@ export class Cockpit {
   #press(button, change) {
     /** @param {boolean} isDown */
     const set = (isDown) => {
-      button.classList.toggle("is-down", isDown);
       change(isDown);
+      button.classList.toggle("is-down", isDown);
     };
     button.addEventListener("pointerdown", (event) => {
       event.stopPropagation();
@@ -216,10 +223,10 @@ export class Cockpit {
     else if (name === "up" || name === "down") {
       // On a keyboard, the brake turns into the reverse gear once the car stands still.
       if (isDown && Math.abs(player.speed) < 0.4) this.#shift(name === "down");
-      const isGas = (name === "down") === player.isReversing;
-      this.#use(isGas ? { gas: isDown ? 1 : 0 } : { brake: isDown ? 1 : 0 });
-      (isGas ? this.#gas : this.#brake).classList.toggle("is-down", isDown);
-      if (!isDown) this.#use({ gas: 0, brake: 0 });
+      const [up, down] = ["up", "down"].map((one) => (this.#keys.has(one) ? 1 : 0));
+      const [gas, brake] = player.isReversing ? [down, up] : [up, down];
+      this.#use({ gas, brake });
+      this.#push(gas, brake);
     }
     return true;
   }
@@ -229,7 +236,9 @@ export class Cockpit {
     this.#keys.clear();
     if (this.#player !== undefined)
       Object.assign(this.#player.hands, { wheel: 0, isHeld: false, gas: 0, brake: 0 });
-    for (const pedal of [this.#gas, this.#brake]) pedal.classList.remove("is-down");
+    this.#push(0, 0);
+    this.#horn.classList.remove("is-down");
+    this.#actions.horn(false);
   }
 
   /**
@@ -243,10 +252,7 @@ export class Cockpit {
     this.#steerWithKeys(player, seconds);
     const angle = player.hands.isHeld ? this.#angle : player.wheel * LOCK;
     this.#rim.style.rotate = `${-angle}rad`;
-    if (player.isAutopilot) {
-      this.#gas.classList.toggle("is-down", player.brain.pedal > 0.1);
-      this.#brake.classList.toggle("is-down", player.brain.pedal < -0.1);
-    }
+    if (player.isAutopilot) this.#push(player.brain.pedal - 0.1, -player.brain.pedal - 0.1);
     say(this.#speed, String(Math.round(Math.abs(player.speed) * 3.6)));
     this.#showClock(trip.seconds);
     this.#showDirection(player, trip);
