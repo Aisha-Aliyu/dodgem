@@ -1,4 +1,5 @@
 import { Network } from "../roads/network.js";
+import { toText } from "./link.js";
 import { buildTown, placeBus, placeHole, toDraft } from "./plan.js";
 
 /** @typedef {import("../geometry.js").Point} Point */
@@ -86,4 +87,10 @@ export function sampleDraft(name) {
     .map(([x, y]) => placeBus(streets, { x, y }))
     .filter((bus) => bus !== undefined);
   return toDraft(network, placed, parked);
+}
+
+/** True for a town that everybody has anyway. @param {import("./plan.js").Draft} draft */
+export function isSample(draft) {
+  const names = /** @type {(keyof typeof SAMPLES)[]} */ (Object.keys(SAMPLES));
+  return names.some((name) => toText(sampleDraft(name)) === toText(draft));
 }

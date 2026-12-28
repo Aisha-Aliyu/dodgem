@@ -1,16 +1,18 @@
+import { MAT } from "../roads/network.js";
 import { MOST_BUSES, MOST_HOLES } from "./plan.js";
 
 /** @typedef {import("./plan.js").Draft} Draft */
 
 /** The first number of every link. It changes when the format does. */
 const VERSION = 1;
+/** The same, but the second number says how large the mat is, in tens of meters. */
+const LARGE = 2;
+const LARGEST_MAT = 160;
 /** A town can't have more than this, so a link with more is broken or made up. */
 const MOST_ROADS = 80;
 const MOST_POINTS = 1200;
 /** All roads together, in quarter meters. More than this would freeze the page for a while. */
 const LONGEST = 4 * 4000;
-/** The mat ends here, in quarter meters. */
-const EDGE = 320;
 
 /**
  * Packs a town into a few letters that fit in a link. Points on a road are
@@ -18,9 +20,9 @@ const EDGE = 320;
  *
  * @param {Draft} draft
  */
-export function toText({ roads, holes, buses }) {
+export function toText({ roads, holes, buses, mat }) {
   /** @type {number[]} */
-  const bytes = [VERSION];
+  const bytes = mat === undefined ? [VERSION] : [LARGE, Math.round(mat / 10)];
   /** @param {readonly number[]} points x and y in turn */
   const add = (points) => {
     write(bytes, points.length / 2);
@@ -66,6 +68,8 @@ export function fromText(text) {
     throw new RangeError("A number in the link is too big.");
   };
   let points = 0;
+  /** @type {number | undefined} */
+  let mat;
   /** @param {number} most */
   const readPoints = (most) => {
     const count = read();
@@ -75,20 +79,24 @@ export function fromText(text) {
     const values = [];
     for (let i = 0; i < 2 * count; i++) {
       const value = unzigzag(read()) + (values[i - 2] ?? 0);
-      if (Math.abs(value) > EDGE) throw new RangeError("A point in the link is not on the mat.");
+      if (Math.abs(value) > 4 * (mat ?? MAT))
+        throw new RangeError("A point in the link is not on the mat.");
       values.push(value);
     }
     return values;
   };
   try {
-    if (read() !== VERSION) return undefined;
+    const version = read();
+    if (version === LARGE) mat = 10 * read();
+    else if (version !== VERSION) return undefined;
+    if (mat !== undefined && (mat <= MAT || mat > LARGEST_MAT)) return undefined;
     const count = read();
     if (count > MOST_ROADS) return undefined;
     const roads = Array.from({ length: count }, () => readPoints(MOST_POINTS));
     const holes = pairs(readPoints(MOST_HOLES));
     const buses = pairs(readPoints(MOST_BUSES));
     if (at !== bytes.length || lengthOf(roads) > LONGEST) return undefined;
-    return { roads, holes, buses };
+    return { roads, holes, buses, ...(mat === undefined ? {} : { mat }) };
   } catch (error) {
     if (error instanceof RangeError) return undefined;
     throw error;

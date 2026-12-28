@@ -106,3 +106,72 @@ function read(town) {
 function isBrain(numbers) {
   return Array.isArray(numbers) && numbers.length === WEIGHTS && numbers.every(Number.isFinite);
 }
+
+/** A town that somebody wants to keep. @typedef {{ name: string, town: string, isReal?: boolean }} SavedTown */
+
+/**
+ * What somebody has reached in the game.
+ *
+ * @typedef {object} Profile
+ * @property {number} stars
+ * @property {number} trips
+ * @property {number} model index of their car
+ * @property {string} seat where the camera is
+ * @property {boolean} isLoud
+ */
+
+const TOWNS = "dodgem towns";
+const PROFILE = "dodgem player";
+const MOST_TOWNS = 40;
+
+/** @param {string} key @returns {unknown} */
+function fetchJson(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+/** @param {string} key @param {unknown} value */
+function storeJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // The same as above: a private window.
+  }
+}
+
+/** @returns {SavedTown[]} the newest one first */
+export function loadTowns() {
+  const towns = fetchJson(TOWNS);
+  if (!Array.isArray(towns)) return [];
+  return towns.flatMap((one) => {
+    if (typeof one?.name !== "string" || read(one.town) === undefined) return [];
+    return [{ name: one.name.slice(0, 40), town: one.town, isReal: one.isReal === true }];
+  });
+}
+
+/** @param {readonly SavedTown[]} towns */
+export function saveTowns(towns) {
+  storeJson(TOWNS, towns.slice(0, MOST_TOWNS));
+}
+
+/** @returns {Profile} */
+export function loadProfile() {
+  const saved = Object(fetchJson(PROFILE));
+  /** @param {unknown} value */
+  const count = (value) => (Number.isInteger(value) && Number(value) > 0 ? Number(value) : 0);
+  return {
+    stars: count(saved.stars),
+    trips: count(saved.trips),
+    model: count(saved.model),
+    seat: typeof saved.seat === "string" ? saved.seat : "inside",
+    isLoud: saved.isLoud !== false,
+  };
+}
+
+/** @param {Profile} profile */
+export function saveProfile(profile) {
+  storeJson(PROFILE, profile);
+}

@@ -1,4 +1,4 @@
-import { Network } from "../roads/network.js";
+import { MAT, Network } from "../roads/network.js";
 import { TURN } from "../roads/route.js";
 import { locate, survey } from "../roads/streets.js";
 import { LANE, Surface } from "../roads/surface.js";
@@ -10,9 +10,6 @@ import { LANE, Surface } from "../roads/surface.js";
 export const MOST_HOLES = 40;
 export const MOST_BUSES = 6;
 
-/** How far the grid of the surface reaches, a little more than the mat. */
-const REACH = 90;
-
 /**
  * A town the way it is saved and sent around: every road as a list of points.
  *
@@ -20,6 +17,7 @@ const REACH = 90;
  * @property {number[][]} roads x and y in turn, in quarter meters
  * @property {number[][]} holes x and y, in quarter meters
  * @property {number[][]} buses x and y, in quarter meters
+ * @property {number} [mat] half the width of the mat in meters, if it isn't the usual one
  */
 
 /**
@@ -32,7 +30,7 @@ const REACH = 90;
  */
 export function buildTown(network, holes, buses) {
   const streets = survey(network);
-  return { streets, surface: new Surface(streets, REACH), holes, buses };
+  return { streets, surface: new Surface(streets, network.mat), holes, buses };
 }
 
 /** Radius of a pothole in meters. */
@@ -109,11 +107,12 @@ export function toDraft(network, holes, buses) {
     roads: network.chains().map((chain) => chain.flatMap((id) => quarters(network.at(id)))),
     holes: holes.map(quarters),
     buses: buses.map(quarters),
+    ...(network.mat === MAT ? {} : { mat: network.mat }),
   };
 }
 
 /** @param {Draft} draft */
-export function fromDraft({ roads, holes, buses }) {
+export function fromDraft({ roads, holes, buses, mat }) {
   const network = Network.from(
     roads.map((road) => {
       /** @type {Point[]} */
@@ -122,6 +121,7 @@ export function fromDraft({ roads, holes, buses }) {
         line.push({ x: road[i] / 4, y: road[i + 1] / 4 });
       return line;
     }),
+    mat,
   );
   return {
     network,
