@@ -1,0 +1,23 @@
+# https://docs.coderabbit.ai/reference/configuration
+reviews:
+  high_level_summary: false
+  poem: false
+  path_filters:
+    - "!package-lock.json"
+  path_instructions:
+    - path: "public/src/town/link.js"
+      instructions: >-
+        Anybody can write anything into a link. Flag any way a link could freeze the
+        page, throw an error, or put something other than numbers into a town.
+    - path: "public/src/{cars,roads,learning}/**"
+      instructions: >-
+        The same seed has to give the same lesson. Flag anything that depends on the
+        clock, on Math.random or on the order in which workers answer. This code runs
+        millions of times per second, so flag needless allocations, too.
+    - path: "public/src/{ui,view}/**"
+      instructions: >-
+        Flag text that enters the page as HTML, anything loaded from another host,
+        and WebGL objects that are never deleted.
+    - path: "test/**"
+      instructions: >-
+        Flag tests that would still pass if the behavior they name broke.
