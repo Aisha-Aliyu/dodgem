@@ -51,3 +51,46 @@ export function count(network) {
     deadEnds: arms.filter((number) => number === 1).length,
   };
 }
+
+/**
+ * Writes a map tile the way a map server does.
+ *
+ * @param {readonly { kind: string, line: readonly (readonly [number, number])[] }[]} roads
+ *   with points from 0 to 1 across the tile, and down it
+ * @param {string} [layer]
+ */
+export function tile(roads, layer = "transportation") {
+  const SIZE = 4096;
+  /** @param {number} value @returns {number[]} */
+  const number = (value) => (value < 128 ? [value] : [(value % 128) + 128, ...number(value >> 7)]);
+  /** @param {number} field @param {readonly number[]} bytes */
+  const part = (field, bytes) => [...number(field * 8 + 2), ...number(bytes.length), ...bytes];
+  /** @param {number} field @param {string} text */
+  const text = (field, text) => part(field, [...new TextEncoder().encode(text)]);
+  /** @param {number} value */
+  const signed = (value) => number(value < 0 ? -2 * value - 1 : 2 * value);
+  const kinds = [...new Set(roads.map(({ kind }) => kind))];
+  const features = roads.map(({ kind, line }) => {
+    let [x, y] = [0, 0];
+    const steps = line.map((point) => {
+      const [nextX, nextY] = point.map((share) => Math.round(share * SIZE));
+      const step = [...signed(nextX - x), ...signed(nextY - y)];
+      [x, y] = [nextX, nextY];
+      return step;
+    });
+    const pen = [9, ...steps[0], ...number((steps.length - 1) * 8 + 2), ...steps.slice(1).flat()];
+    const tags = [0, kinds.indexOf(kind)];
+    // The number of the feature comes first. Nobody needs it.
+    return [8, 77, ...part(2, tags), 24, 2, ...part(4, pen)];
+  });
+  return Uint8Array.from(
+    part(3, [
+      ...[120, 2],
+      ...text(1, layer),
+      ...features.flatMap((feature) => part(2, feature)),
+      ...text(3, "class"),
+      ...kinds.flatMap((kind) => part(4, text(1, kind))),
+      ...[40, ...number(SIZE)],
+    ]),
+  );
+}

@@ -12,7 +12,7 @@ import { Lights } from "./lights.js";
 /** @typedef {import("../roads/route.js").Leg} Leg */
 
 /** Seconds between two steps of the traffic. */
-const TICK = 0.05;
+export const TICK = 0.05;
 /** Cars plan this many meters ahead, and plan again before they get there. */
 const PLAN = 260;
 /** One car for this many meters of road. */
@@ -31,7 +31,7 @@ const LONG_PATIENCE = 40;
 /** @typedef {{ x: number, y: number, heading: number }} Neighbor */
 
 /** Somebody who follows a route through the town. */
-class Traveler {
+export class Traveler {
   progress = 0;
   /** Index of the next junction on the route. */
   crossing = 0;
@@ -50,6 +50,18 @@ class Traveler {
     this.#streets = streets;
     this.#random = random;
     this.route = travel(streets, [leg], spot + PLAN, random);
+    this.jump(spot);
+  }
+
+  /**
+   * Takes a new route.
+   *
+   * @param {readonly Leg[]} legs from the street where the car is now
+   * @param {number} spot meters from the start of that street
+   * @param {number} meters that the route needs at least
+   */
+  follow(legs, spot, meters) {
+    this.route = travel(this.#streets, legs, meters, this.#random);
     this.jump(spot);
   }
 
@@ -345,6 +357,10 @@ export class Traffic {
   learners = [];
   /** @type {Danfo[]} */
   danfos = [];
+  /** Somebody who drives themselves. @type {import("../game/player.js").Player | undefined} */
+  player;
+  /** The houses and trees that they can hit. @type {import("./scenery.js").Scenery} */
+  scenery = { houses: [], trees: [], paint: [], signals: [] };
   step = TICK;
   #time = 0;
   /** When the last crashes were. @type {number[]} */
@@ -376,12 +392,15 @@ export class Traffic {
 
   /** One step of TICK seconds. */
   move() {
-    const everyone = [...this.learners.map(({ car }) => car), ...this.danfos];
+    const { player } = this;
+    const everyone = this.#everyone();
     for (const learner of this.learners) {
       const others = everyone.filter((other) => other !== learner.car);
       learner.move(this.town, this.lights, others);
     }
     for (const danfo of this.danfos) danfo.move(this.lights, everyone);
+    const others = everyone.filter((other) => other !== player?.car);
+    player?.move(this.lights, others, this.scenery);
     this.lights.move(TICK);
     this.#findCollisions();
     this.#time += TICK;
@@ -413,8 +432,23 @@ export class Traffic {
     for (const learner of this.learners) learner.learn(weights, spread);
   }
 
+  /** @returns {Neighbor[]} */
+  #everyone() {
+    const cars = this.learners.map(({ car }) => car);
+    return [...cars, ...this.danfos, ...(this.player === undefined ? [] : [this.player.car])];
+  }
+
   #findCollisions() {
-    const { learners } = this;
+    const { learners, player } = this;
+    if (player !== undefined) {
+      for (const learner of learners) {
+        if (learner.lifted > 0 || !collide(player.car, learner.car)) continue;
+        player.crash(learner.car);
+        learner.crash("hit a car");
+      }
+      const danfo = this.danfos.find((danfo) => collide(player.car, danfo));
+      if (danfo !== undefined) player.crash(danfo);
+    }
     for (let i = 0; i < learners.length; i++) {
       const { car, state } = learners[i];
       const isNew = learners[i].age < 1 && state === "driving";
@@ -449,8 +483,12 @@ export class Traffic {
       const forward = this.random.next() < 0.5;
       const traveler = new Traveler(streets, { street, forward }, spot, this.random);
       const { x, y } = traveler.route.at(traveler.progress);
-      const others = [...this.learners.map(({ car }) => car), ...this.danfos];
-      if (others.every((other) => Math.hypot(other.x - x, other.y - y) > 13)) return traveler;
+      const isFree = this.#everyone().every((other) => {
+        // Nobody wants a car to fall from the sky right in front of them.
+        const room = other === this.player?.car ? 30 : 13;
+        return Math.hypot(other.x - x, other.y - y) > room;
+      });
+      if (isFree) return traveler;
     }
     return undefined;
   }

@@ -127,6 +127,27 @@ const SHARPEST_TURN = 1.1;
 const CIRCLE = 5.8;
 
 /**
+ * Where a car can go at the end of a street: everywhere but back, and nothing
+ * that is almost back, unless there is no other way.
+ *
+ * @param {Streets} streets
+ * @param {Leg} leg
+ * @returns {Leg[]}
+ */
+export function exits(streets, { street, forward }) {
+  const { from, to } = streets.streets[street];
+  const place = streets.places.get(forward ? to : from);
+  if (place === undefined) throw new Error("A street ends in the middle of nowhere.");
+  const arrival = place.arms.find((arm) => arm.street === street && arm.leaving !== forward);
+  const ways = place.arms.filter(
+    (arm) => Math.abs(wrap(arm.angle - (arrival?.angle ?? 0))) > SHARPEST_TURN,
+  );
+  const others = place.arms.filter((arm) => arm !== arrival);
+  const arms = ways.length > 0 ? ways : others.length > 0 ? others : place.arms;
+  return arms.map((arm) => ({ street: arm.street, forward: arm.leaving }));
+}
+
+/**
  * Picks where to go at every junction, until the route is long enough.
  *
  * @param {Streets} streets
@@ -139,19 +160,9 @@ function wander(streets, start, meters, random) {
   const legs = [...start];
   let total = legs.reduce((sum, { street }) => sum + streets.streets[street].length, 0);
   while (total < meters) {
-    const { street, forward } = legs[legs.length - 1];
-    const { from, to } = streets.streets[street];
-    const place = streets.places.get(forward ? to : from);
-    if (place === undefined) throw new Error("A street ends in the middle of nowhere.");
-    const arrival = place.arms.find((arm) => arm.street === street && arm.leaving !== forward);
-    // Everywhere but back, and nothing that is almost back, unless there is no other way.
-    const ways = place.arms.filter(
-      (arm) => Math.abs(wrap(arm.angle - (arrival?.angle ?? 0))) > SHARPEST_TURN,
-    );
-    const others = place.arms.filter((arm) => arm !== arrival);
-    const arm = random.pick(ways.length > 0 ? ways : others.length > 0 ? others : place.arms);
-    legs.push({ street: arm.street, forward: arm.leaving });
-    total += streets.streets[arm.street].length;
+    const leg = random.pick(exits(streets, legs[legs.length - 1]));
+    legs.push(leg);
+    total += streets.streets[leg.street].length;
   }
   return legs;
 }
