@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { after, afterEach, before, beforeEach, test } from "node:test";
 import { chromium } from "playwright-core";
+import { toText } from "../../public/src/town/link.js";
+import { sampleDraft } from "../../public/src/town/samples.js";
 import { server } from "../../scripts/serve.js";
 
 const PHONE = { width: 360, height: 740 };
@@ -67,10 +69,24 @@ async function untilGeneration(number) {
   }, number);
 }
 
-/** What the page saved in the browser. */
+/** What the page saved in the browser, once it has saved something. */
 async function memory() {
-  const text = await page.evaluate(() => localStorage.getItem("dodgem 1"));
-  return JSON.parse(text ?? "{}");
+  const text = await page.waitForFunction(() => localStorage.getItem("dodgem 1"));
+  return JSON.parse(String(await text.jsonValue()));
+}
+
+/** @param {string} name */
+const tap = (name) => page.getByRole("button", { name, exact: true }).click();
+
+/** Fingers on the screen. No spots means that all of them are gone. */
+async function hand() {
+  const devtools = await page.context().newCDPSession(page);
+  /** @param {"touchStart" | "touchMove" | "touchEnd"} type @param {...[number, number]} spots */
+  return (type, ...spots) =>
+    devtools.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: spots.map(([x, y], id) => ({ x, y, id })),
+    });
 }
 
 test("the cars start to learn as soon as the page is open", async () => {
@@ -78,67 +94,121 @@ test("the cars start to learn as soon as the page is open", async () => {
   await untilGeneration(4);
   assert.equal(await page.locator("[data-skills] li").count(), 6);
   assert.equal(await page.locator("[data-skills] .none").count(), 0);
+  /** @type {{ average: number[], generation: number }} Everyone starts with nothing but zeros. */
+  const { average, generation } = await memory();
+  assert.ok(generation > 0 && average.some((weight) => Math.abs(weight) > 0.01));
 });
 
 test("a road from a finger becomes the town where the cars learn", async () => {
   await open();
-  await page.getByRole("button", { name: "Draw roads" }).click();
-  await page.getByRole("button", { name: "Clear" }).click();
+  await tap("Draw roads");
+  await tap("Clear");
   assert.equal(await page.getByRole("button", { name: "Let them learn" }).isDisabled(), true);
   const box = await page.locator("#draw").boundingBox();
   const middle = { x: PHONE.width / 2, y: (60 + (box?.y ?? 0)) / 2 };
   await page.waitForTimeout(1500);
-  await page.mouse.move(middle.x + 90, middle.y);
-  await page.mouse.down();
+  const touch = await hand();
+  await touch("touchStart", [middle.x + 90, middle.y]);
   for (let k = 1; k <= 24; k++) {
     const angle = (k / 24) * 2 * Math.PI;
-    await page.mouse.move(middle.x + 90 * Math.cos(angle), middle.y + 90 * Math.sin(angle));
+    await touch("touchMove", [middle.x + 90 * Math.cos(angle), middle.y + 90 * Math.sin(angle)]);
   }
-  await page.mouse.up();
-  await page.getByRole("button", { name: "Let them learn" }).click();
+  await touch("touchEnd");
+  await tap("Let them learn");
   await page.waitForSelector("#learn:not([hidden])");
   // A ring has bends and nothing else.
   assert.equal(await page.locator("[data-skills] .none").count(), 5);
   await untilGeneration(1);
 });
 
+test("two fingers zoom while drawing, and leave no road behind", async () => {
+  await open();
+  await tap("Draw roads");
+  await page.waitForTimeout(1000);
+  const touch = await hand();
+  await touch("touchStart", [100, 150]);
+  for (let k = 1; k <= 5; k++) await touch("touchMove", [100 + 12 * k, 150 + 8 * k]);
+  await touch("touchStart", [160, 190], [260, 290]);
+  for (let k = 1; k <= 5; k++) await touch("touchMove", [160 - 9 * k, 190 - 9 * k], [260, 290]);
+  await touch("touchEnd");
+  assert.equal(await page.getByRole("button", { name: "Undo" }).isDisabled(), true);
+});
+
 test("the driving test marks sixty drives, and shows them", async () => {
   await open();
-  await page.getByRole("button", { name: "Driving test" }).click();
+  await tap("Driving test");
   await page.waitForSelector(".marks .bad, .marks .good");
   assert.equal(await page.locator(".marks .bad, .marks .good").count(), 60);
   await page.getByRole("button", { name: "Potholes" }).click();
-  await page.waitForFunction(() =>
-    document.querySelector("[data-caption]")?.textContent?.startsWith("Potholes, drive"),
-  );
+  /** @param {string} pattern @returns {Promise<string>} the number of the drive on the screen */
+  const caption = async (pattern) => {
+    const found = await page.waitForFunction((wanted) => {
+      const text = document.querySelector("[data-caption]")?.textContent ?? "";
+      return new RegExp(wanted).exec(text)?.[1];
+    }, pattern);
+    return String(await found.jsonValue());
+  };
+  // The first car crashes sooner or later, and then the next one drives.
+  const first = await caption("^Potholes, drive (\\d+) of 10: .+");
+  const second = await caption("^Potholes, drive (\\d+) of 10$");
+  assert.notEqual(second, first);
 });
 
 test("the back button leads out of a car, and back to the town", async () => {
   await open();
-  await page.getByRole("button", { name: "Ride along" }).click();
+  await tap("Ride along");
   await page.waitForSelector("#ride:not([hidden])");
   await page.goBack();
   await page.waitForSelector("#learn:not([hidden])");
-  await page.getByRole("button", { name: "Ride along" }).click();
-  await page.getByRole("button", { name: "Get out" }).click();
+  await tap("Ride along");
+  await tap("Get out");
   await page.waitForSelector("#learn:not([hidden])");
 });
 
-test("a link opens the town that is in it, and a broken link does no harm", async () => {
-  await open();
-  await untilGeneration(1);
-  await page.getByRole("button", { name: "Draw roads" }).click();
-  await page.getByRole("button", { name: "Village" }).click();
-  await page.getByRole("button", { name: "Let them learn" }).click();
-  await page.waitForSelector("#learn:not([hidden])");
-  const { town } = await memory();
-  await page.evaluate(() => localStorage.clear());
-  await open(`/#town=${town}`);
+test("a link opens the town that is in it, and undo brings the old one back", async () => {
+  const [village, ring] = [toText(sampleDraft("village")), toText(sampleDraft("ring"))];
+  await open(`/#town=${village}`);
   assert.equal(new URL(page.url()).hash, "", "the address is short again");
-  assert.equal(await page.locator("[data-skills] .none").count(), 1, "a village has no danfos");
-  await page.goto("about:blank");
-  await open("/#town=nonsense");
   await untilGeneration(1);
+  assert.equal((await memory()).town, village);
+
+  await page.goto("about:blank");
+  await open(`/#town=${ring}`);
+  assert.match(await page.locator("[data-toast]").innerText(), /your own town back/);
+  await tap("Draw roads");
+  await tap("Let them learn");
+  assert.equal((await memory()).town, ring);
+  // It still works on the next day.
+  await page.goto("about:blank");
+  await open();
+  await tap("Draw roads");
+  await tap("Undo");
+  await tap("Let them learn");
+  assert.equal((await memory()).town, village);
+});
+
+test("a broken link does no harm", async () => {
+  await open("/#town=nonsense");
+  assert.match(await page.locator("[data-toast]").innerText(), /no town/);
+  await untilGeneration(1);
+  assert.equal((await memory()).town, toText(sampleDraft("city")));
+});
+
+test("a tab that was away shows what happened in another one", async () => {
+  await open();
+  await tap("Draw roads");
+  const old = page;
+  page = await old.context().newPage();
+  await page.route("**/_vercel/**", (route) => route.fulfill({ contentType: "text/javascript" }));
+  await open();
+  await tap("Draw roads");
+  await tap("Ring road");
+  await tap("Let them learn");
+  await page.close();
+  page = old;
+  await page.evaluate(() => dispatchEvent(new Event("focus")));
+  await page.waitForSelector("#learn:not([hidden]) .none:nth-child(6)");
+  assert.equal((await memory()).town, toText(sampleDraft("ring")));
 });
 
 test("no page scrolls sideways, and every link leads somewhere", async () => {

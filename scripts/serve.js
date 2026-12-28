@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const root = fileURLToPath(new URL("../public", import.meta.url));
+const root = fileURLToPath(new URL("../public/", import.meta.url));
 const { headers } = JSON.parse(await readFile(new URL("../vercel.json", import.meta.url), "utf8"));
 
 const TYPES = /** @type {Record<string, string>} */ ({
@@ -33,18 +33,32 @@ async function find(path) {
   return undefined;
 }
 
+/** @param {string} address @returns {string | undefined} nothing when it makes no sense */
+function pathOf(address) {
+  try {
+    return decodeURIComponent(new URL(address, "http://localhost").pathname);
+  } catch {
+    return undefined;
+  }
+}
+
 export const server = createServer(async (request, response) => {
-  const { pathname } = new URL(request.url ?? "/", "http://localhost");
   for (const { key, value } of headers[0].headers) response.setHeader(key, value);
   response.setHeader("Cache-Control", "no-cache");
-  const found = await find(decodeURIComponent(pathname)).catch(() => undefined);
-  const missing = found ?? (await find("/404.html"));
-  response.setHeader("Content-Type", missing?.type ?? "text/plain");
+  const path = pathOf(request.url ?? "/");
+  if (path === undefined) {
+    response.writeHead(400).end();
+    return;
+  }
+  const found = await find(path);
+  const page = found ?? (await find("/404.html"));
+  response.setHeader("Content-Type", page?.type ?? "text/plain");
   response.writeHead(found === undefined ? 404 : 200);
-  response.end(missing?.body);
+  response.end(page?.body);
 });
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT ?? 3000);
-  server.listen(port, () => console.log(`Dodgem runs on http://localhost:${port}`));
+  // Only for this computer, not for everyone in the same network.
+  server.listen(port, "127.0.0.1", () => console.log(`Dodgem runs on http://localhost:${port}`));
 }

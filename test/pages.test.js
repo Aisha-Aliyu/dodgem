@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { server } from "../scripts/serve.js";
 
 const PUBLIC = new URL("../public/", import.meta.url);
 const SITE = "https://dodgem.vercel.app";
@@ -45,7 +46,36 @@ test("no page has a script or a style that the security policy would block", asy
   for (const name of (await readdir(PUBLIC)).filter((name) => name.endsWith(".html"))) {
     const page = await read(name);
     assert.doesNotMatch(page, /<style|\sstyle="|\son\w+="|javascript:/, name);
-    for (const [tag] of page.matchAll(/<script[^>]*>/g))
-      assert.match(tag, /src="\/|ld\+json/, name);
+    const styles = all(page, /<link rel="stylesheet" href="([^"]+)"/g);
+    assert.equal(styles.length, 1, name);
+    const scripts = [...page.matchAll(/<script[^>]*>/g)].flatMap(([tag]) => {
+      const [source] = all(tag, /\ssrc="([^"]+)"/g);
+      if (source === undefined) assert.match(tag, /ld\+json/, name);
+      return source ?? [];
+    });
+    for (const source of [...styles, ...scripts])
+      assert.equal(new URL(source, SITE).origin, SITE, `${name}: ${source}`);
+  }
+});
+
+test("the page server gives away the website, and nothing else", async () => {
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
+  const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
+  try {
+    for (const [path, status] of /** @type {[string, number][]} */ ([
+      ["/", 200],
+      ["/privacy", 200],
+      ["/nowhere", 404],
+      ["/..%2fpackage.json", 404],
+      ["/%", 400],
+      ["/", 200],
+    ])) {
+      const answer = await fetch(`http://127.0.0.1:${port}${path}`);
+      assert.equal(answer.status, status, path);
+      assert.match(answer.headers.get("content-security-policy") ?? "", /default-src/, path);
+    }
+  } finally {
+    server.closeAllConnections();
+    server.close();
   }
 });
