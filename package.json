@@ -1,7 +1,7 @@
 {
   "name": "dodgem",
-  "version": "0.1.0",
-  "description": "Draw roads and watch cars teach themselves to drive on them.",
+  "version": "1.0.0",
+  "description": "A 3D driving game in a town that you draw, with cars that teach themselves to drive.",
   "private": true,
   "license": "MIT",
   "author": "Aisha Aliyu",
