@@ -1,0 +1,19 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Node
+node_modules/
+
+# Pictures of failed browser tests
+test/pictures/
+
+# Logs, editors, macOS, Vercel
+*.log
+.idea/
+.vscode/
+.DS_Store
+.vercel/
