@@ -264,6 +264,62 @@ test("the keyboard drives, changes the camera and takes a break", async () => {
   assert.deepEqual({ seat, isLoud }, { seat: "inside", isLoud: false });
 });
 
+test("keys and pedals only do what somebody still holds down", async () => {
+  await open();
+  const seen = await page.evaluate(async () => {
+    const path = "/src/ui/cockpit.js";
+    const { Cockpit } = await import(path);
+    let isLoud = false;
+    const nothing = () => {};
+    const cockpit = new Cockpit({
+      horn: (/** @type {boolean} */ isDown) => {
+        isLoud = isDown;
+      },
+      seat: nothing,
+      pause: nothing,
+      autopilot: nothing,
+    });
+    const hands = { wheel: 0, isHeld: false, gas: 0, brake: 0 };
+    const player = { hands, speed: 9, wheel: 0, isAutopilot: false, isReversing: false };
+    cockpit.player = player;
+    /** @param {string} key @param {boolean} isDown */
+    const press = (key, isDown) => cockpit.type(new KeyboardEvent("keydown", { key }), isDown);
+    const feet = () => [player.hands.gas, player.hands.brake];
+    const pedals = () =>
+      ["gas", "brake"].map((name) =>
+        document.querySelector(`[data-${name}]`)?.classList.contains("is-down"),
+      );
+
+    press("ArrowUp", true);
+    press("ArrowDown", true);
+    press("ArrowDown", false);
+    const afterBraking = [...feet(), ...pedals()];
+
+    press("e", true);
+    press("e", false);
+    press("ArrowUp", false);
+    const isStillOn = player.isAutopilot;
+    const withAutopilot = [...feet(), ...pedals()];
+    press("ArrowUp", true);
+    const isTakenOver = !player.isAutopilot;
+    press("ArrowUp", false);
+
+    press("h", true);
+    const honks = isLoud;
+    cockpit.release();
+    press("h", false);
+    return { afterBraking, isStillOn, withAutopilot, isTakenOver, honks, isLoud };
+  });
+  assert.deepEqual(seen, {
+    afterBraking: [1, 0, true, false],
+    isStillOn: true,
+    withAutopilot: [0, 0, false, false],
+    isTakenOver: true,
+    honks: true,
+    isLoud: false,
+  });
+});
+
 test("one tap is enough to hear the game", async () => {
   await page.addInitScript(() => {
     const Real = AudioContext;
@@ -449,6 +505,18 @@ test("a tab that was away shows what happened in another one", async () => {
   await see("menu");
   await tap("My towns");
   assert.equal(await page.locator(".is-here").innerText(), "Ring road");
+});
+
+test("a browser without 3D says so, and nothing else", async () => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto(address);
+  await see("sorry");
+  assert.match(await text("#sorry"), /needs WebGL\s2.*how it works/s);
+  assert.equal(await page.getByRole("button").count(), 0);
+  assert.equal(problems.length, 1);
+  problems = [];
 });
 
 test("no page scrolls sideways, and every link leads somewhere", async () => {
