@@ -16,14 +16,14 @@ import { invert, lookAt, multiply, perspective, transform } from "./matrix.js";
  */
 
 /** A long lens. It makes the town look small, like a photo of a model. */
-const LENS = 0.46;
+export const LENS = 0.46;
 const LOWEST = 0.22;
 /** Straight down. */
 export const STEEPEST = Math.PI / 2 - 0.001;
 /** Meters that the camera can be away from the town. */
 const NEAREST = 16;
 const FARTHEST = 620;
-/** The whole mat fits into a square picture from here. */
+/** The whole usual mat fits into a square picture from here. */
 const WHOLE_MAT = 385;
 
 /** Moves smoothly from where it is to where it should be. */
@@ -35,11 +35,15 @@ export class Camera {
   /** @type {Matrix} */
   matrix = new Float32Array(16);
   /** @type {Matrix} */
-  #back = new Float32Array(16);
+  back = new Float32Array(16);
+  /** From up here the town is a model on a desk. */
+  haze = 0;
   /** @type {[number, number, number]} */
   eye = [0, 0, 0];
   /** Bigger is slower. In seconds. */
   ease = 0.16;
+  /** Half the width of the mat. */
+  mat = MAT;
   #width = 1;
   #height = 1;
   /** Parts of the screen that panels cover, in pixels. */
@@ -94,7 +98,8 @@ export class Camera {
 
   /** Narrow screens have to go further away to see the whole mat. @param {number} distance */
   #limit(distance) {
-    const farthest = Math.max(FARTHEST, (WHOLE_MAT * this.#height) / this.#width);
+    const farthest =
+      Math.max(FARTHEST, (WHOLE_MAT * this.#height) / this.#width) * (this.mat / MAT);
     return Math.min(farthest, Math.max(NEAREST, distance));
   }
 
@@ -126,8 +131,8 @@ export class Camera {
     goal.distance = this.#limit(goal.distance / zoom);
     goal.yaw += twist;
     const after = this.#reach(to);
-    goal.x = Math.min(MAT, Math.max(-MAT, goal.x + before.x - after.x));
-    goal.y = Math.min(MAT, Math.max(-MAT, goal.y + before.y - after.y));
+    goal.x = Math.min(this.mat, Math.max(-this.mat, goal.x + before.x - after.x));
+    goal.y = Math.min(this.mat, Math.max(-this.mat, goal.y + before.y - after.y));
   }
 
   /**
@@ -171,7 +176,7 @@ export class Camera {
     lens[8] = -(left - right) / this.#width;
     lens[9] = -(bottom - top) / this.#height;
     this.matrix = multiply(lens, view);
-    this.#back = invert(this.matrix);
+    this.back = invert(this.matrix);
   }
 
   /** Height on the screen of what the camera looks at, from 0 to 1. */
@@ -189,8 +194,8 @@ export class Camera {
   ground(left, top) {
     const x = (left / this.#width) * 2 - 1;
     const y = 1 - (top / this.#height) * 2;
-    const near = transform(this.#back, [x, y, -1]);
-    const far = transform(this.#back, [x, y, 1]);
+    const near = transform(this.back, [x, y, -1]);
+    const far = transform(this.back, [x, y, 1]);
     const share = near[2] / (near[2] - far[2]);
     return { x: near[0] + (far[0] - near[0]) * share, y: near[1] + (far[1] - near[1]) * share };
   }

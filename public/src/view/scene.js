@@ -1,7 +1,7 @@
 import { DISC, LENGTH, WIDTH } from "../cars/car.js";
 import { BEAMS } from "../cars/eyes.js";
-import { MAT } from "../roads/network.js";
 import { ENAMEL, HOUSE, MATTE } from "./engine.js";
+import { printMat } from "./print.js";
 import * as shapes from "./shapes.js";
 
 /** @typedef {import("./engine.js").Engine} Engine */
@@ -43,6 +43,28 @@ import * as shapes from "./shapes.js";
  * @property {{ route: import("../roads/route.js").Route, progress: number }} traveler
  */
 
+/**
+ * The car that somebody drives.
+ *
+ * @typedef {object} Mine
+ * @property {Pose} car
+ * @property {Pose} before where it was one step ago
+ * @property {import("../game/garage.js").Model} model
+ * @property {number} bounce from 1 to 0 after a pothole
+ * @property {boolean} isBraking
+ * @property {number} blink 1 for left, -1 for right, 0 when the lamps are off
+ */
+
+/**
+ * Where a trip ends.
+ *
+ * @typedef {object} Goal
+ * @property {{ x: number, y: number }} pin
+ * @property {Pose} bay the place in the lane where the car has to stop
+ * @property {Guide["traveler"]} way
+ * @property {number} meters that are left
+ */
+
 const { light } = shapes;
 
 const WALLS = ["#f4f1ea", "#ece7dc", "#e6e2d8", "#f1ece6", "#dcd8cf"].map(light);
@@ -69,6 +91,18 @@ const NEAR = light("#ff8a5c");
 const PATH = light("#57b8ff");
 const PENCIL = light("#e0362a");
 const MARK = light("#ffb300");
+const ORANGE = light("#ff9d1e");
+
+/** From the inside, the bonnet is a little higher. Otherwise nobody would see it. */
+const SEAT = 0.05;
+
+/** The lines around the place where a trip ends: meters ahead, to the left, and how big they are. */
+const BAY = [
+  [3.6, 0, 0.3, 2.9],
+  [-3.6, 0, 0.3, 2.9],
+  [0, 1.3, 7, 0.3],
+  [0, -1.3, 7, 0.3],
+];
 
 /** Seconds that a new house needs to pop up. */
 const GROW = 0.7;
@@ -76,7 +110,7 @@ const GROW = 0.7;
 /** Turns the town into copies of a few shapes. */
 export class Scene {
   #engine;
-  /** @type {Record<"walls" | "roofs" | "crowns" | "cars" | "danfos" | "signs" | "poles" | "holes" | "pencil", import("./engine.js").Copies>} */
+  /** @type {Record<"walls" | "roofs" | "crowns" | "cars" | "danfos" | "kekes" | "bonnets" | "signs" | "poles" | "holes" | "pencil" | "pins", import("./engine.js").Copies>} */
   #solids;
   #contacts;
   #carContacts;
@@ -90,6 +124,8 @@ export class Scene {
   #born = new Map();
   #time = 0;
   #growing = true;
+  /** Half the width of the mat on the desk. */
+  #mat = 0;
 
   /** @param {Engine} engine */
   constructor(engine) {
@@ -101,36 +137,49 @@ export class Scene {
       crowns: engine.copies(shapes.sponge()),
       cars: engine.copies(shapes.car()),
       danfos: engine.copies(shapes.danfo()),
+      kekes: engine.copies(shapes.keke()),
+      bonnets: engine.copies(shapes.bonnet()),
       signs: engine.copies(shapes.learnerSign()),
       poles: engine.copies(shapes.trafficLight()),
       holes: engine.copies(shapes.hole()),
       pencil: engine.copies(shapes.pencil()),
+      pins: engine.copies(shapes.pin()),
     };
     this.#contacts = engine.copies(box);
     this.#carContacts = engine.copies(box);
     this.#lamps = engine.copies(box);
     this.#sight = engine.copies(box);
-    this.#solids.pencil.add([14, 111, 0], -0.1, [1, 1, 1], PAINT);
   }
 
   /**
    * @param {Scenery} scenery
    * @param {readonly { x: number, y: number, radius: number }[]} holes
    * @param {import("../roads/surface.js").Surface} surface
+   * @returns {number[]} how many seconds it takes until each new house or tree pops up
    */
   setTown(scenery, holes, surface) {
     this.#scenery = scenery;
     this.#holes = holes;
     this.#growing = true;
-    this.#engine.setSurface(surface, MAT);
+    this.#engine.setSurface(surface);
+    if (surface.mat !== this.#mat) {
+      this.#mat = surface.mat;
+      this.#engine.setPrint(printMat(surface.mat));
+      this.#solids.pencil.clear();
+      this.#solids.pencil.add([14, surface.mat + 31, 0], -0.1, [1, 1, 1], PAINT);
+    }
     const places = new Set([...scenery.houses, ...scenery.trees].map(key));
     for (const place of this.#born.keys()) if (!places.has(place)) this.#born.delete(place);
+    const delays = [];
     for (const place of places) {
       if (this.#born.has(place)) continue;
       const [x, y] = place.split(" ").map(Number);
       // They pop up one after the other, in a wave.
-      this.#born.set(place, this.#time + 0.25 + (Math.hypot(x + 80, y - 80) / 226) * 0.7);
+      const delay = 0.25 + (Math.hypot(x + 80, y - 80) / 226) * 0.7;
+      this.#born.set(place, this.#time + delay);
+      delays.push(delay);
     }
+    return delays;
   }
 
   /** @param {number} seconds */
@@ -164,7 +213,12 @@ export class Scene {
       walls.add([x, y, 0], angle, [width, depth, tall], wall, HOUSE, luck * 0.99);
       this.#contacts.add([x, y, 0], angle, [width, depth, 1], PAINT, 0.42 * size);
       if (pointed) {
-        roofs.add([x, y, tall], angle, [width + 0.8, depth + 1.1, depth * 0.44 * size], roof);
+        roofs.add(
+          [x, y, tall - 0.04],
+          angle,
+          [width + 0.8, depth + 1.1, depth * 0.44 * size],
+          roof,
+        );
       } else {
         walls.add([x, y, tall], angle, [width + 0.35, depth + 0.35, 0.4], wall);
         const [a, b] = [width * (0.28 - 0.4 * luck), depth * 0.12];
@@ -213,15 +267,20 @@ export class Scene {
    * @param {Guide} [mode.followed]
    * @param {readonly import("../geometry.js").Point[]} [mode.stroke] what a finger is drawing
    * @param {boolean} [mode.drawing] marks the potholes, which are hard to see from far away
+   * @param {Mine} [mode.mine]
+   * @param {boolean} [mode.isInside] the camera sits in that car, or in the followed one
+   * @param {Goal} [mode.goal]
    */
   drive(
     { learners, danfos: buses, lights },
     share,
-    { learning, followed, stroke = [], drawing = false },
+    { learning, followed, stroke = [], drawing = false, mine, isInside = false, goal },
   ) {
-    const { cars, danfos, signs } = this.#solids;
-    for (const copies of [cars, danfos, signs, this.#carContacts, this.#lamps, this.#sight])
-      copies.clear();
+    const { cars, danfos, kekes, bonnets, signs, pins } = this.#solids;
+    for (const copies of [cars, danfos, kekes, bonnets, signs, pins]) copies.clear();
+    for (const copies of [this.#carContacts, this.#lamps, this.#sight]) copies.clear();
+    if (mine !== undefined) this.#park(mine, share, isInside);
+    if (goal !== undefined) this.#showGoal(goal);
     for (const { x, y } of drawing ? this.#holes : []) {
       this.#sight.add([x, y, 0.04], Math.PI / 4, [3.2, 3.2, 0.01], MARK, 0.55);
     }
@@ -239,8 +298,17 @@ export class Scene {
       const up = Math.abs(Math.sin(bounce * Math.PI)) * 0.22 + lifted * lifted * 16;
       const size = 1 - 0.75 * lifted ** 3;
       const color = CARS[Math.floor(luck * CARS.length)];
-      cars.add([x, y, up], heading, [size, size, size], color, ENAMEL, roll);
-      if (learning)
+      const isAround = isInside && learner.car === followed?.car;
+      const shape = isAround ? bonnets : cars;
+      shape.add(
+        [x, y, up + (isAround ? SEAT : 0)],
+        heading,
+        [size, size, size],
+        color,
+        ENAMEL,
+        roll,
+      );
+      if (learning && !isAround)
         signs.add([x, y, up + 1.4 * size], heading, [size, size, size], PAINT, MATTE, roll);
       this.#carContacts.add([x, y, 0], heading, [LENGTH, WIDTH, 1], PAINT, 0.62 * (1 - lifted));
       if (learner.car === followed?.car && state === "driving")
@@ -260,6 +328,50 @@ export class Scene {
       this.#lamp(signal.x, signal.y, signal.angle, 0.19, 0, 3.42, isGreen ? OFF : RED);
       this.#lamp(signal.x, signal.y, signal.angle, 0.19, 0, 3.0, OFF);
       this.#lamp(signal.x, signal.y, signal.angle, 0.19, 0, 2.58, isGreen ? GREEN : OFF);
+    }
+  }
+
+  /** @param {Mine} mine @param {number} share @param {boolean} isInside */
+  #park({ car, before, model, bounce, isBraking, blink }, share, isInside) {
+    const { x, y, heading } = between(before, car, share);
+    const roll = Math.sin(bounce * 9) * bounce * 0.12;
+    const up = Math.abs(Math.sin(bounce * Math.PI)) * 0.16;
+    const color = light(model.color);
+    const { cars, danfos, kekes, bonnets } = this.#solids;
+    const shape = isInside ? bonnets : { car: cars, danfo: danfos, keke: kekes }[model.shape];
+    shape.add([x, y, up + (isInside ? SEAT : 0)], heading, [1, 1, 1], color, ENAMEL, roll);
+    this.#carContacts.add([x, y, 0], heading, [LENGTH, WIDTH, 1], PAINT, 0.62);
+    if (isInside) return;
+    const [back, wide, high] = model.lamps;
+    for (const side of [-1, 1]) {
+      if (isBraking) this.#lamp(x, y, heading, -back, side * wide, high, RED);
+      if (blink !== side) continue;
+      this.#lamp(x, y, heading, -back - 0.02, side * wide, high, ORANGE);
+      this.#lamp(x, y, heading, back - 0.05, side * wide, high - 0.1, ORANGE);
+    }
+  }
+
+  /** @param {Goal} goal */
+  #showGoal({ pin, bay, way: { route, progress }, meters }) {
+    // From far away it stands above the houses. Close by, its head has to be in the picture.
+    const deep = (shapes.PIN - 4.6) * Math.min(1, Math.max(0, 1 - (meters - 15) / 70));
+    this.#solids.pins.add([pin.x, pin.y, -deep], 0, [1, 1, 1], PAINT);
+    const beat = 0.5 + 0.5 * Math.sin(this.#time * 5);
+    const [cos, sin] = [Math.cos(bay.heading), Math.sin(bay.heading)];
+    for (const [ahead, left, length, width] of BAY) {
+      const [x, y] = [bay.x + ahead * cos - left * sin, bay.y + ahead * sin + left * cos];
+      this.#sight.add([x, y, 0.06], bay.heading, [length, width, 0.01], PENCIL, 0.5 + 0.45 * beat);
+    }
+    for (let k = 4; k < Math.min(meters, 90); k += 2) {
+      const { x, y } = route.at(progress + k);
+      const pale = Math.min(1, (k - 3) / 6) * (1 - k / 95);
+      this.#sight.add(
+        [x, y, 0.05],
+        route.heading(progress + k),
+        [2.05, 0.7, 0.01],
+        PATH,
+        0.6 * pale,
+      );
     }
   }
 

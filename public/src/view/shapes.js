@@ -130,6 +130,7 @@ export function gable() {
     ...quad([0.5, 0.5, 0], [-0.5, 0.5, 0], back, front, WHITE, true),
     { corners: [[-0.5, 0.5, 0], [-0.5, -0.5, 0], back], color: GABLE },
     { corners: [[0.5, -0.5, 0], [0.5, 0.5, 0], front], color: GABLE },
+    ...quad([-0.5, 0.5, 0], [0.5, 0.5, 0], [0.5, -0.5, 0], [-0.5, -0.5, 0], GABLE),
   ]);
 }
 
@@ -264,10 +265,8 @@ function wheel(x, y, radius) {
   return out;
 }
 
-/** A small electric car, 4.4 meters long. */
-export function car() {
-  // biome-ignore format: a table
-  const slices = [
+// biome-ignore format: a table
+const CAR = [
     { x: -2.2,  width: 0.74, bottom: 0.34, belt: 0.78, top: 0.80, roof: 0.62 },
     { x: -2.12, width: 0.85, bottom: 0.28, belt: 0.88, top: 0.92, roof: 0.72 },
     { x: -1.85, width: 0.92, bottom: 0.22, belt: 0.93, top: 1.00, roof: 0.74 },
@@ -280,19 +279,26 @@ export function car() {
     { x: 2.0,   width: 0.85, bottom: 0.26, belt: 0.68, top: 0.74, roof: 0.68 },
     { x: 2.15,  width: 0.72, bottom: 0.32, belt: 0.58, top: 0.61, roof: 0.56 },
     { x: 2.2,   width: 0.6,  bottom: 0.36, belt: 0.52, top: 0.54, roof: 0.46 },
-  ];
-  const body = skin(
+];
+
+/** @param {readonly Slice[]} slices */
+function carBody(slices) {
+  return skin(
     slices,
-    ({ width, bottom, belt, top, roof }) => [
-      [0, bottom],
-      [width * 0.9, bottom],
-      [width, bottom + 0.14],
-      [width, belt - 0.22],
-      [width * 0.965, belt],
-      [roof, top - 0.05],
-      [roof * 0.72, top],
-      [0, top + 0.015],
-    ],
+    ({ width, bottom, belt, top, roof }) => {
+      // The nose is flat, so these two come close there. They must not change places.
+      const low = Math.min(bottom + 0.14, belt - 0.1);
+      return [
+        [0, bottom],
+        [width * 0.9, bottom],
+        [width, low],
+        [width, Math.max(belt - 0.22, low + 0.02)],
+        [width * 0.965, belt],
+        [roof, top - 0.05],
+        [roof * 0.72, top],
+        [0, top + 0.015],
+      ];
+    },
     (band, a, b) => {
       const cabin = Math.min(a.top - a.belt, b.top - b.belt) > 0.05 && a.x > -1.9 && b.x < 1.2;
       if (band === 0) return { color: BLACK, painted: false };
@@ -302,7 +308,16 @@ export function car() {
       return { color: WHITE, painted: true };
     },
   );
-  const parts = [...body];
+}
+
+/** What a driver sees of their own car through the windscreen. */
+export function bonnet() {
+  return pack(carBody(CAR.filter(({ x }) => x > 1)));
+}
+
+/** A small electric car, 4.4 meters long. */
+export function car() {
+  const parts = carBody(CAR);
   for (const x of [-1.36, 1.36]) for (const y of [-0.96, 0.96]) parts.push(...wheel(x, y, 0.33));
   for (const side of [-1, 1]) {
     const [y0, y1] = side < 0 ? [-0.8, -0.44] : [0.44, 0.8];
@@ -367,6 +382,82 @@ export function danfo() {
   // Every danfo carries something on its roof.
   parts.push(...block([-1.5, -0.55, 2.1], [0.2, 0.55, 2.16], METAL));
   return pack(parts);
+}
+
+/** A keke, the three-wheeler that takes you anywhere in Kano. */
+export function keke() {
+  const yellow = light("#f2b600");
+  const canvas = light("#22262b");
+  const parts = skin(
+    [
+      { x: 0.42, width: 0.7, bottom: 0.32, belt: 0.86, top: 0.92, roof: 0.62 },
+      { x: 0.85, width: 0.6, bottom: 0.34, belt: 0.92, top: 0.98, roof: 0.52 },
+      { x: 1.2, width: 0.42, bottom: 0.36, belt: 0.88, top: 0.93, roof: 0.34 },
+      { x: 1.42, width: 0.22, bottom: 0.4, belt: 0.72, top: 0.76, roof: 0.16 },
+    ],
+    ({ width, bottom, belt, top, roof }) => [
+      [0, bottom],
+      [width * 0.9, bottom],
+      [width, bottom + 0.12],
+      [width, belt],
+      [roof, top],
+      [0, top + 0.01],
+    ],
+    (band) => ({ color: band === 0 ? BLACK : yellow, painted: false }),
+  );
+  parts.push(...block([-1.5, -0.72, 0.34], [0.42, 0.72, 0.5], BLACK));
+  parts.push(...block([-1.5, -0.72, 0.5], [-0.35, 0.72, 0.94], yellow));
+  parts.push(...block([-1.5, -0.7, 0.94], [-1.4, 0.7, 1.6], yellow));
+  parts.push(...block([-1.51, -0.42, 1.06], [-1.39, 0.42, 1.44], GLASS));
+  parts.push(...block([-1.36, -0.64, 0.94], [-0.62, 0.64, 1.02], canvas));
+  parts.push(...block([-0.1, -0.3, 0.5], [0.3, 0.3, 0.86], canvas));
+  parts.push(...block([-1.56, -0.76, 1.6], [0.98, 0.76, 1.74], canvas));
+  for (const y of [-0.68, 0.62]) {
+    parts.push(...block([0.7, y, 0.86], [0.78, y + 0.06, 1.62], yellow));
+    parts.push(...block([-0.42, y, 0.9], [-0.34, y + 0.06, 1.62], yellow));
+  }
+  parts.push(...block([0.76, -0.6, 0.96], [0.79, 0.6, 1.58], GLASS));
+  parts.push(...block([1.36, -0.1, 0.62], [1.45, 0.1, 0.76], LAMP));
+  for (const y of [-0.62, 0.62]) {
+    parts.push(...wheel(-1.05, y, 0.25));
+    parts.push(...block([-1.53, y - 0.08, 0.66], [-1.5, y + 0.08, 0.8], TAIL));
+  }
+  parts.push(...wheel(1.12, -0.07, 0.25), ...wheel(1.12, 0.07, 0.25));
+  const scale = 1.14;
+  return pack(
+    parts.map((part) => {
+      const [a, b, c] = part.corners.map(
+        ([x, y, z]) => /** @type {Vector} */ ([x * scale, y * scale, z * scale]),
+      );
+      return { ...part, corners: [a, b, c] };
+    }),
+  );
+}
+
+/** How tall a pin is, in meters. */
+export const PIN = 15;
+
+/** The pin that marks where a trip ends. Somebody stuck it into the mat. */
+export function pin() {
+  const paint = light("#d9261c");
+  // biome-ignore format: from the point to the top of the head
+  const rings = [[0, 0.02], [0.4, 0.09], [PIN - 3, 0.09], [PIN - 2.95, 0.75], [PIN - 2.7, 0.95], [PIN - 2.45, 0.75], [PIN - 1.2, 0.55], [PIN - 0.8, 0.95], [PIN - 0.5, 1.3], [PIN - 0.17, 1.3], [PIN - 0.02, 1.12], [PIN, 0]];
+  const count = 18;
+  /** @param {number} k @param {readonly number[]} ring @returns {Vector} */
+  const corner = (k, [z, radius]) => {
+    const angle = (k / count) * 2 * Math.PI;
+    return [radius * Math.cos(angle), radius * Math.sin(angle), z];
+  };
+  /** @type {Triangle[]} */
+  const parts = [];
+  for (let i = 1; i < rings.length; i++) {
+    const color = i < 3 ? METAL : paint;
+    for (let k = 0; k < count; k++) {
+      const [a, b] = [rings[i - 1], rings[i]];
+      parts.push(...quad(corner(k, a), corner(k + 1, a), corner(k + 1, b), corner(k, b), color));
+    }
+  }
+  return pack(parts, 50);
 }
 
 /** The sign on the roof of a learner: a red L on white. */
