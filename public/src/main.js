@@ -3,12 +3,12 @@ import { Engine } from "./view/engine.js";
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.querySelector("#town"));
 
-/** @param {string} text */
-function giveUp(text) {
-  for (const panel of document.querySelectorAll(".panel"))
-    panel.toggleAttribute("hidden", panel.id !== "sorry");
-  const place = document.querySelector("[data-sorry]");
-  if (place !== null) place.textContent = text;
+/** Leaves nothing but a card that says why there is no town. */
+function giveUp() {
+  // A phone puts the game on its side, but nobody wants to read like that.
+  document.documentElement.classList.add("is-typing");
+  for (const part of document.querySelectorAll("main > section, [data-noise], .mat"))
+    part.toggleAttribute("hidden", part.id !== "sorry");
 }
 
 try {
@@ -23,7 +23,5 @@ try {
   new App(engine, canvas).start();
 } catch (error) {
   console.error(error);
-  giveUp(
-    "This browser can't draw the town. It needs WebGL 2, which most browsers have had since 2021.",
-  );
+  giveUp();
 }
