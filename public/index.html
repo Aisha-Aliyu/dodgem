@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Dodgem: cars that teach themselves to drive</title>
+    <meta name="description" content="Draw roads with your finger and watch cars teach themselves to drive on them. A small 3D town in your browser, written in plain JavaScript." />
+    <link rel="canonical" href="https://dodgem.vercel.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Dodgem" />
+    <meta property="og:url" content="https://dodgem.vercel.app/" />
+    <meta property="og:title" content="Dodgem: cars that teach themselves to drive" />
+    <meta property="og:description" content="Draw roads with your finger and watch cars teach themselves to drive on them." />
+    <meta property="og:image" content="https://dodgem.vercel.app/preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A small 3D town on a green cutting mat, with cars that learn to drive." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#b9bdbd" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="preload" href="/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="modulepreload" href="/src/app.js" />
+    <link rel="modulepreload" href="/src/cars/brain.js" />
+    <link rel="modulepreload" href="/src/cars/car.js" />
+    <link rel="modulepreload" href="/src/cars/eyes.js" />
+    <link rel="modulepreload" href="/src/geometry.js" />
+    <link rel="modulepreload" href="/src/learning/evolution.js" />
+    <link rel="modulepreload" href="/src/learning/exam.js" />
+    <link rel="modulepreload" href="/src/learning/lesson.js" />
+    <link rel="modulepreload" href="/src/learning/rooms.js" />
+    <link rel="modulepreload" href="/src/learning/school.js" />
+    <link rel="modulepreload" href="/src/random.js" />
+    <link rel="modulepreload" href="/src/roads/network.js" />
+    <link rel="modulepreload" href="/src/roads/route.js" />
+    <link rel="modulepreload" href="/src/roads/streets.js" />
+    <link rel="modulepreload" href="/src/roads/surface.js" />
+    <link rel="modulepreload" href="/src/storage.js" />
+    <link rel="modulepreload" href="/src/town/editor.js" />
+    <link rel="modulepreload" href="/src/town/lights.js" />
+    <link rel="modulepreload" href="/src/town/link.js" />
+    <link rel="modulepreload" href="/src/town/plan.js" />
+    <link rel="modulepreload" href="/src/town/replay.js" />
+    <link rel="modulepreload" href="/src/town/samples.js" />
+    <link rel="modulepreload" href="/src/town/scenery.js" />
+    <link rel="modulepreload" href="/src/town/traffic.js" />
+    <link rel="modulepreload" href="/src/ui/brain-view.js" />
+    <link rel="modulepreload" href="/src/ui/dom.js" />
+    <link rel="modulepreload" href="/src/ui/draw-panel.js" />
+    <link rel="modulepreload" href="/src/ui/gestures.js" />
+    <link rel="modulepreload" href="/src/ui/ride-panel.js" />
+    <link rel="modulepreload" href="/src/ui/skill-list.js" />
+    <link rel="modulepreload" href="/src/ui/test-panel.js" />
+    <link rel="modulepreload" href="/src/ui/test-sheet.js" />
+    <link rel="modulepreload" href="/src/ui/words.js" />
+    <link rel="modulepreload" href="/src/view/camera.js" />
+    <link rel="modulepreload" href="/src/view/engine.js" />
+    <link rel="modulepreload" href="/src/view/matrix.js" />
+    <link rel="modulepreload" href="/src/view/print.js" />
+    <link rel="modulepreload" href="/src/view/scene.js" />
+    <link rel="modulepreload" href="/src/view/shaders.js" />
+    <link rel="modulepreload" href="/src/view/shapes.js" />
+    <script type="module" src="/src/main.js"></script>
+    <script src="/visits.js" defer></script>
+    <script src="/_vercel/insights/script.js" defer></script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Dodgem",
+        "url": "https://dodgem.vercel.app/",
+        "description": "Draw roads and watch cars teach themselves to drive on them. A small 3D town in your browser.",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "WebGL 2",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": {
+          "@type": "Person",
+          "name": "Aisha Aliyu",
+          "url": "https://github.com/Aisha-Aliyu"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div class="mat" aria-hidden="true"></div>
+    <canvas id="town" tabindex="0" role="img" aria-label="A small 3D town with cars that learn to drive. The arrow keys turn it, plus and minus zoom, Enter gets you into a car."></canvas>
+
+    <header class="top">
+      <a class="brand" href="/" aria-label="Dodgem, start page">
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M11 6h5v15h7v5H11z" fill="#c8201a" /></svg>
+        <span>Dodgem</span>
+      </a>
+      <nav>
+        <button class="top-link" type="button" data-pause>Pause</button>
+        <a class="top-link" href="/how-it-works">How it works</a>
+        <a class="top-link wide" href="https://github.com/Aisha-Aliyu/dodgem">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <h1 class="hidden">Dodgem: draw roads and watch cars teach themselves to drive</h1>
+
+      <section class="panel" tabindex="-1" id="learn" aria-labelledby="learn-title">
+        <p class="count" id="learn-title"><span data-generation>Generation 0</span> <span data-crashes></span></p>
+        <p class="news" data-news aria-live="polite">These cars know nothing yet.</p>
+        <ul class="skills" data-skills aria-label="What the cars can do"></ul>
+        <div class="actions">
+          <button class="sign blue" type="button" data-open="draw">Draw roads</button>
+          <button class="sign" type="button" data-open="test">Driving test</button>
+        </div>
+        <div class="extras">
+          <button class="plain" type="button" data-open="ride">Ride along</button>
+          <button class="plain" type="button" data-share>Share town</button>
+          <button class="plain" type="button" data-forget>Make them forget</button>
+        </div>
+      </section>
+
+      <section class="panel" tabindex="-1" id="draw" aria-label="Draw roads" hidden>
+        <p class="hint" data-hint aria-live="polite">Draw a road with your finger.</p>
+        <fieldset class="tools">
+          <legend class="hidden">Tools</legend>
+          <label>
+            <input type="radio" name="tool" value="road" checked />
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21 9.5 3M17 21 14.5 3M12 5v2.5M12 10.5v3M12 17v3" /></svg>
+            Road
+          </label>
+          <label>
+            <input type="radio" name="tool" value="hole" />
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13.5c.5-3 3-3.5 5-5s4.5-1.5 7-.5 5.5 2 6 4.5-1.5 4.5-4.5 5-5 1-8 .5-6-1.5-5.5-4.5Z" /><path d="M8 13c1-1.5 2.5-2 4.5-2" /></svg>
+            Pothole
+          </label>
+          <label>
+            <input type="radio" name="tool" value="bus" />
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 16.5V7.5a1.5 1.5 0 0 1 1.5-1.5h12.5l3.5 4.5 1.5 1v5h-19ZM3 11h17M9 6v5M15 6v5" /><circle cx="7" cy="17" r="2" /><circle cx="17" cy="17" r="2" /></svg>
+            Danfo
+          </label>
+          <label>
+            <input type="radio" name="tool" value="erase" />
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 9.5-10 6.5 6-8.5 9H8.5ZM9.5 9.5l6.5 6M8 20h12" /></svg>
+            Erase
+          </label>
+        </fieldset>
+        <div class="actions">
+          <button class="sign blue" type="button" data-done data-back>Let them learn</button>
+          <button class="sign" type="button" data-undo>Undo</button>
+          <button class="sign" type="button" data-clear>Clear</button>
+        </div>
+        <div class="extras" data-samples><span>Or start with a</span></div>
+      </section>
+
+      <section class="panel" tabindex="-1" id="test" aria-labelledby="test-title" hidden>
+        <p class="count" id="test-title">Driving test</p>
+        <p class="news" data-verdict aria-live="polite">Ten drives for every exercise, on roads these cars have never seen.</p>
+        <ul class="skills" data-sheet aria-label="The six exercises. Tap one to see its drives."></ul>
+        <p class="caption" data-caption></p>
+        <div class="actions">
+          <button class="sign blue" type="button" data-fix hidden></button>
+          <button class="sign" type="button" data-back>Back to town</button>
+        </div>
+      </section>
+
+      <section class="panel" tabindex="-1" id="ride" aria-labelledby="ride-title" hidden>
+        <p class="news" id="ride-title" data-ride-title>The road is clear.</p>
+        <canvas class="brain" data-brain width="640" height="300" role="img" aria-label="The neural network of this car. On the left what it senses, on the right the steering wheel and the pedal."></canvas>
+        <div class="actions">
+          <p class="speed"><span data-speed>0</span> km/h</p>
+          <button class="sign" type="button" data-next>Next car</button>
+          <button class="sign" type="button" data-back>Get out</button>
+        </div>
+      </section>
+
+      <section class="panel" tabindex="-1" id="sorry" aria-labelledby="sorry-title" hidden>
+        <p class="news" id="sorry-title" data-sorry></p>
+        <p>You can still read <a href="/how-it-works">how it works</a>.</p>
+      </section>
+    </main>
+    <p class="toast" data-toast role="status"></p>
+    <noscript><p class="panel">Dodgem is a small world made of JavaScript, so it needs JavaScript to run. You can still read <a href="/how-it-works">how it works</a>.</p></noscript>
+  </body>
+</html>

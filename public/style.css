@@ -1,0 +1,742 @@
+@font-face {
+  font-family: "Overpass";
+  src: url("/fonts/overpass.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --ink: #16201c;
+  --quiet: #55615b;
+  --card: #fbfbf9;
+  --edge: #cfd4cf;
+  --desk: #b9bdbd;
+  --mat: #1d6b52;
+  --motorway: #0a5aa3;
+  --learner: #c8201a;
+  --danfo: #f2b600;
+  --gap: 16px;
+  --panel: 360px;
+  --quick: 0.2s;
+  --slow: 0.5s;
+  color: var(--ink);
+  background: var(--desk);
+  font:
+    500 16px / 1.4 "Overpass",
+    "Highway Gothic",
+    Arial,
+    sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+:focus-visible {
+  outline: 3px solid var(--motorway);
+  outline-offset: 3px;
+}
+
+/* The town */
+
+body:has(#town) {
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#town {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+
+#town:focus-visible {
+  outline-offset: -4px;
+}
+
+.is-ready #town {
+  opacity: 1;
+  transition: opacity var(--slow);
+}
+
+.is-drawing #town {
+  cursor: crosshair;
+}
+
+/* Stands in for the town until the first picture is there. */
+.mat {
+  position: fixed;
+  top: 44%;
+  left: 50%;
+  width: min(88vw, 60vh);
+  aspect-ratio: 1.15;
+  translate: -50% -50%;
+  border-radius: 10px;
+  background: var(--mat);
+}
+
+.is-ready .mat {
+  visibility: hidden;
+  transition: visibility 0s var(--slow);
+}
+
+.top {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(12px, env(safe-area-inset-top)) var(--gap) 0;
+  pointer-events: none;
+}
+
+.top nav {
+  display: flex;
+  gap: 18px;
+  padding: 0 14px;
+}
+
+/* Small plates, so the words can be read on top of any town. */
+.brand,
+.top nav {
+  border-radius: 6px;
+  background: var(--card);
+  box-shadow:
+    0 2px 0 rgb(22 32 28 / 0.14),
+    0 8px 18px -12px rgb(22 32 28 / 0.6);
+}
+
+.top a,
+.top button {
+  pointer-events: auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 13px 0 7px;
+  color: inherit;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.brand span {
+  translate: 0 2px;
+}
+
+.top-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+/* Panels are cut from the same white card as the houses. */
+
+.panel {
+  position: fixed;
+  inset: auto 0 0;
+  display: grid;
+  gap: 12px;
+  max-height: 62dvh;
+  overflow-y: auto;
+  padding: 16px var(--gap) max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid #fff;
+  background: var(--card);
+  box-shadow:
+    0 -2px 0 rgb(22 32 28 / 0.1),
+    0 -14px 30px -18px rgb(22 32 28 / 0.55);
+}
+
+.panel p {
+  text-wrap: pretty;
+}
+
+.panel:focus {
+  outline: none;
+}
+
+.count {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--quiet);
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.news,
+.hint {
+  font-size: 19px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.count + .news {
+  margin-top: -10px;
+}
+
+/* Room for two lines, so the buttons don't jump when a sentence gets longer. */
+#learn .news,
+.hint {
+  min-height: 2.5em;
+}
+
+.skills {
+  display: grid;
+  /* The bars come a moment later than the page, and nothing should jump then. */
+  min-height: 97px;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.skills li,
+.exercise {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 8px;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.note {
+  color: var(--quiet);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.skills .none {
+  color: var(--quiet);
+}
+
+.bar,
+.marks {
+  grid-column: 1 / -1;
+}
+
+.bar {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  background: #dfe3de;
+}
+
+.bar::before {
+  position: absolute;
+  inset: 0;
+  background: var(--mat);
+  content: "";
+  transform: scaleX(var(--share, 0));
+  transform-origin: left;
+  transition: transform var(--slow) linear;
+}
+
+.none .bar {
+  background: repeating-linear-gradient(90deg, #cfd4cf 0 6px, transparent 6px 11px);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Buttons look like road signs: a flat color with a line around it. */
+.sign {
+  flex: 1;
+  min-height: 48px;
+  padding: 10px 14px 7px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--ink);
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    inset 0 0 0 3px #fff,
+    inset 0 0 0 5px var(--ink);
+  font: inherit;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sign.blue {
+  color: #fff;
+  background: var(--motorway);
+  box-shadow:
+    inset 0 0 0 2px var(--motorway),
+    inset 0 0 0 4px #fff;
+}
+
+.sign:active {
+  translate: 0 1px;
+}
+
+.sign:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .sign:hover:not(:disabled) {
+    background: #eef1ee;
+  }
+
+  .sign.blue:hover:not(:disabled) {
+    background: #084c8a;
+  }
+}
+
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+  margin-block: -6px -4px;
+  color: var(--quiet);
+  font-size: 15px;
+}
+
+.plain {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.tools {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding: 0;
+  border: 0;
+}
+
+.tools label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 60px;
+  padding: 7px 2px 4px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.tools input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tools svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tools label:has(:checked) {
+  border-color: var(--ink);
+  color: #fff;
+  background: var(--ink);
+}
+
+.tools label:has(:focus-visible) {
+  outline: 3px solid var(--motorway);
+  outline-offset: 2px;
+}
+
+/* The driving test: ten marks for every exercise. */
+#test .skills li {
+  display: block;
+}
+
+.exercise {
+  width: 100%;
+  min-height: 44px;
+  align-content: center;
+  padding: 4px 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.exercise .name {
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.exercise.is-shown .name {
+  text-decoration-color: currentcolor;
+  text-decoration-thickness: 2px;
+}
+
+.exercise.failed .note {
+  color: var(--learner);
+  font-weight: 650;
+}
+
+.marks {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+}
+
+.marks i {
+  height: 10px;
+  border: 1px solid var(--edge);
+}
+
+.marks .good {
+  border-color: var(--mat);
+  background: var(--mat);
+}
+
+.marks .bad {
+  border: 2px solid var(--learner);
+  background: #fff;
+}
+
+.marks .is-shown {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.caption {
+  min-height: 1.4em;
+  color: var(--quiet);
+  font-size: 15px;
+}
+
+.brain {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 32 / 15;
+}
+
+.speed {
+  flex: 1;
+  font-weight: 650;
+}
+
+.speed span {
+  display: inline-block;
+  min-width: 1.3em;
+  font-size: 30px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: right;
+}
+
+.toast {
+  position: fixed;
+  top: max(64px, env(safe-area-inset-top));
+  left: 50%;
+  max-width: calc(100% - 32px);
+  padding: 10px 16px 7px;
+  border-radius: 7px;
+  color: #fff;
+  background: var(--ink);
+  font-weight: 650;
+  opacity: 0;
+  translate: -50% -8px;
+  pointer-events: none;
+  transition:
+    opacity var(--quick),
+    translate var(--quick);
+}
+
+.toast.is-shown {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* On a wide screen, the panel is a sheet of card on the left. */
+@media (min-width: 860px) {
+  .top {
+    padding: 20px 28px 0;
+  }
+
+  .panel {
+    inset: 84px auto auto 28px;
+    width: var(--panel);
+    max-height: calc(100dvh - 112px);
+    gap: 16px;
+    padding: 22px;
+    border: 0;
+    border-radius: 6px;
+    box-shadow:
+      0 1px 0 #fff inset,
+      0 2px 0 rgb(22 32 28 / 0.16),
+      0 18px 34px -18px rgb(22 32 28 / 0.6);
+  }
+
+  .news {
+    font-size: 22px;
+  }
+
+  .skills {
+    min-height: 105px;
+    gap: 12px 22px;
+  }
+}
+
+/* On a phone held sideways, too. */
+@media (max-height: 520px) and (min-width: 600px) {
+  .panel {
+    inset: 0 auto 0 0;
+    width: min(44vw, var(--panel));
+    max-height: none;
+    align-content: start;
+    padding-top: 68px;
+  }
+}
+
+/* Pages with text: one sheet of card on the desk */
+
+.sheet {
+  max-width: 760px;
+  margin: 104px auto 0;
+  padding: 36px clamp(20px, 6vw, 60px) 48px;
+  border-radius: 6px;
+  background: var(--card);
+  box-shadow:
+    0 2px 0 rgb(22 32 28 / 0.14),
+    0 26px 44px -30px rgb(22 32 28 / 0.6);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.sheet h1 {
+  font-size: clamp(32px, 6vw, 46px);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
+}
+
+.sheet h2 {
+  margin-top: 44px;
+  font-size: 24px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.sheet p,
+.sheet ul {
+  margin-top: 14px;
+  text-wrap: pretty;
+}
+
+.sheet ul {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+}
+
+.sheet li::marker {
+  color: var(--mat);
+}
+
+.sheet .lead {
+  margin-top: 18px;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.foot a,
+.sheet a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.sheet img {
+  display: block;
+  width: calc(100% + 2 * clamp(20px, 6vw, 60px));
+  height: auto;
+  margin: 32px calc(-1 * clamp(20px, 6vw, 60px)) 0;
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+.sheet .sign {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.dead-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 28px 40px;
+}
+
+.dead-end p + p {
+  margin-top: 24px;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 32px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px clamp(20px, 6vw, 60px) max(36px, env(safe-area-inset-bottom));
+  font-size: 15px;
+}
+
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.skip {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 16px;
+  padding: 12px 16px 9px;
+  border-radius: 6px;
+  color: #fff;
+  background: var(--ink);
+  translate: 0 -80px;
+}
+
+.skip:focus {
+  translate: 0 0;
+}
+
+/* The results */
+
+table {
+  width: 100%;
+  margin-top: 24px;
+  border-collapse: collapse;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+caption {
+  padding-bottom: 8px;
+  color: var(--quiet);
+  font-size: 15px;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 9px 0 6px 14px;
+  border-top: 1px solid var(--edge);
+  text-align: right;
+}
+
+thead th {
+  font-weight: 750;
+  vertical-align: bottom;
+}
+
+tbody th {
+  font-weight: 650;
+}
+
+th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+td {
+  white-space: nowrap;
+}
+
+td.known {
+  color: #14593f;
+  font-weight: 750;
+}
+
+.wide {
+  display: none;
+}
+
+@media (min-width: 860px) {
+  .wide {
+    display: flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --quick: 0s;
+    --slow: 0s;
+  }
+}
+
+.panel[hidden],
+.sign[hidden] {
+  display: none;
+}
