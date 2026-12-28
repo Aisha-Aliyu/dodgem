@@ -14,7 +14,7 @@ Everything in here is plain JavaScript, written from scratch: the neural network
 - Add potholes, and danfos, the yellow minibuses of Lagos that stop wherever they like.
 - Ride along in a car and see what it senses and how its neural network decides.
 - Send the cars to the driving test. They wear an L sign until they pass.
-- Share your town with a link. The whole town is in the link, so there is no server.
+- Share your town with a link. The whole town is in the link, so there is no server. When you open the town of a friend, undo brings yours back.
 
 ![A blue car waits at a red light. Lines show how far it can see, and a blue path shows where it wants to go](public/pictures/ride.webp)
 
@@ -24,13 +24,13 @@ Nobody tells the cars how to drive, and they only learn what they meet. To see h
 
 |                                    | Ring road | Village | City   |
 | ---------------------------------- | --------- | ------- | ------ |
-| Bends                              | 2.1       | 8.3     | 10     |
-| Junctions                          | 0.5       | 8.5     | 10     |
-| Red lights                         | 0         | 7.9     | 10     |
-| Dead ends                          | 0         | 6.9     | 10     |
-| Potholes                           | 0.1       | 6       | 9.3    |
-| Danfos                             | 0         | 8.5     | 9.6    |
-| Classes that passed the whole test | 0 of 8    | 0 of 8  | 7 of 8 |
+| Bends                              | 1.4       | 8.3     | 9.8    |
+| Junctions                          | 0.4       | 8.4     | 9.9    |
+| Red lights                         | 0         | 7.4     | 9.5    |
+| Dead ends                          | 0         | 6.8     | 9.5    |
+| Potholes                           | 0.3       | 5.5     | 8.6    |
+| Danfos                             | 0.1       | 6.8     | 9.8    |
+| Classes that passed the whole test | 0 of 8    | 0 of 8  | 5 of 8 |
 
 The village has junctions, dead ends and potholes, but few of each. At home its cars pass more than nine out of ten lessons, and on new roads they fail. When yours fail, the test tells you what is missing in your town. You draw it, let them learn again and go back to the test.
 
