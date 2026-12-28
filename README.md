@@ -1,10 +1,10 @@
+![A red car in a small 3D town, next to a road sign. It leads to Drive, Teach your cars, My towns and Build a real place](docs/screenshots/banner.jpg)
+
 # Dodgem
 
 Dodgem is a driving game in a small 3D town. You draw the roads with your finger, or you take them from a real map. Then you can drive through the town yourself, with a steering wheel, a brake and a gas pedal. Or you teach cars to drive that know nothing at all. They crash, they learn, and after a minute or two most of them get around your town. What they learn is the autopilot of your own car.
 
 Play it in your browser: [dodgem-rose.vercel.app](https://dodgem-rose.vercel.app)
-
-![A red car in a small 3D town, next to a road sign. It leads to Drive, Teach your cars, My towns and Build a real place](docs/screenshots/banner.jpg)
 
 Everything in here is plain JavaScript, written from scratch: the neural network, the way it learns, the cars, the 3D picture and the sounds. There is no library and no build step. The name is the British word for a bumper car.
 

@@ -493,6 +493,10 @@ test("a tab that was away shows what happened in another one", async () => {
   await open();
   await tap("Teach your cars");
   const old = page;
+  // In this browser, every page thinks that it is in front.
+  await old.evaluate(() => {
+    document.hasFocus = () => false;
+  });
   page = await old.context().newPage();
   await page.route("**/_vercel/**", (route) => route.fulfill({ contentType: "text/javascript" }));
   await open();
@@ -501,7 +505,10 @@ test("a tab that was away shows what happened in another one", async () => {
   await see("menu");
   await page.close();
   page = old;
-  await page.evaluate(() => dispatchEvent(new Event("focus")));
+  await page.evaluate(() => {
+    document.hasFocus = () => true;
+    dispatchEvent(new Event("focus"));
+  });
   await see("menu");
   await tap("My towns");
   assert.equal(await page.locator(".is-here").innerText(), "Ring road");

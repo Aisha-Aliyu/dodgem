@@ -332,6 +332,16 @@ body:has(.game) {
   pointer-events: auto;
 }
 
+.menu button {
+  transition: opacity var(--slow);
+}
+
+/* The signs light up when the game has loaded, because before that a tap would do nothing. */
+:where(html:not(.is-ready)) .menu button {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
 .post {
   position: absolute;
   bottom: 0;
