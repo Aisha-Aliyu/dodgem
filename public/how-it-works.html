@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>How Dodgem works: cars that teach themselves to drive</title>
+    <meta name="description" content="Every car has 15 senses and a neural network with 146 weights. Nobody tells it how to drive. The best cars of every generation pass on what they know." />
+    <link rel="canonical" href="https://dodgem.vercel.app/how-it-works" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Dodgem" />
+    <meta property="og:url" content="https://dodgem.vercel.app/how-it-works" />
+    <meta property="og:title" content="How Dodgem works: cars that teach themselves to drive" />
+    <meta property="og:description" content="Every car has 15 senses and a neural network with 146 weights. Nobody tells it how to drive." />
+    <meta property="og:image" content="https://dodgem.vercel.app/preview.png" />
+    <meta property="og:image:alt" content="A small 3D town on a green cutting mat, with cars that learn to drive." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#b9bdbd" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href="/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/visits.js" defer></script>
+    <script src="/_vercel/insights/script.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#text">Skip to the text</a>
+    <header class="top">
+      <a class="brand" href="/">
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M11 6h5v15h7v5H11z" fill="#c8201a" /></svg>
+        <span>Dodgem</span>
+      </a>
+      <nav aria-label="Main">
+        <a class="top-link" href="/">Play</a>
+        <a class="top-link" href="https://github.com/Aisha-Aliyu/dodgem">Code on GitHub</a>
+      </nav>
+    </header>
+    <main class="sheet" id="text">
+      <h1>How the cars learn</h1>
+      <p class="lead">
+        Nobody tells these cars how to drive. They start with random brains and crash. The best
+        ones pass on what they know, and after a minute or two most of them get around your town.
+      </p>
+      <img src="/pictures/ride.webp" width="1760" height="940" alt="A small blue car waits at a red light. Thin blue lines go from the car to the edges of the road and to a car that crosses in front of it. A blue path shows where it wants to go." />
+
+      <h2>What a car senses</h2>
+      <p>
+        A car never sees the map. Ten times a second it gets 15 numbers, and that is all it knows
+        about the world:
+      </p>
+      <ul>
+        <li>nine beams measure how far it is to the edge of the road, a pothole or another car</li>
+        <li>its own speed</li>
+        <li>two directions from a satnav, one for the next few meters and one for further ahead</li>
+        <li>how close the next red light is, or a car it has to stop for</li>
+        <li>how close the next pothole is, and which side has more room</li>
+      </ul>
+
+      <h2>What it does with them</h2>
+      <p>
+        The 15 numbers go into a small neural network with 8 neurons in the middle. Two numbers
+        come out: how to turn the steering wheel, and how hard to press the pedal. The network has
+        146 weights. Everything a car knows about driving is in those 146 numbers, so learning to
+        drive means finding good ones.
+      </p>
+
+      <h2>How it learns</h2>
+      <p>
+        Each generation has 64 cars with slightly different weights. They all take the same
+        driving lessons on your roads. A lesson lasts 20 seconds. A car gets a point for every
+        meter it gets ahead and loses points when it crashes, drives through a pothole or uses the
+        wrong side of the road.
+      </p>
+      <p>
+        The next generation is spread around the average of the eight best cars: widely where those
+        eight disagree, narrowly where they agree. This is called the cross-entropy method. No car
+        is ever told what it should have done. It only gets its points.
+      </p>
+      <p>
+        The class practices what it is bad at. Every other lesson is about the next topic in line,
+        and the ones in between are mostly about whatever goes wrong most often. That is how a
+        class that ignores red lights gets a lot of red lights.
+      </p>
+      <p>
+        Bad drivers go home early. After two lessons only the better half stays, and after four
+        only the best quarter, which takes eight more. That saves more than half of the work. One
+        generation still drives for up to 106 minutes, and your device does that in a moment.
+      </p>
+
+      <h2 id="results">Your roads are the lessons</h2>
+      <p>
+        Cars learn what they meet. In a town without potholes they never find out that potholes
+        are bad. To see how much this matters, I let eight classes of cars learn for 160
+        generations in each of the three ready-made towns. Then they took the driving test, on
+        roads that none of them had ever seen.
+      </p>
+      <table>
+        <caption>Passed drives out of ten, on average</caption>
+        <thead>
+          <tr>
+            <th scope="col">Learned in</th>
+            <th scope="col">Ring road</th>
+            <th scope="col">Village</th>
+            <th scope="col">City</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Bends</th>
+            <td>1.4</td>
+            <td>8.3</td>
+            <td class="known">9.8</td>
+          </tr>
+          <tr>
+            <th scope="row">Junctions</th>
+            <td>0.4</td>
+            <td>8.4</td>
+            <td class="known">9.9</td>
+          </tr>
+          <tr>
+            <th scope="row">Red lights</th>
+            <td>0</td>
+            <td>7.4</td>
+            <td class="known">9.5</td>
+          </tr>
+          <tr>
+            <th scope="row">Dead ends</th>
+            <td>0</td>
+            <td>6.8</td>
+            <td class="known">9.5</td>
+          </tr>
+          <tr>
+            <th scope="row">Potholes</th>
+            <td>0.3</td>
+            <td>5.5</td>
+            <td>8.6</td>
+          </tr>
+          <tr>
+            <th scope="row">Danfos</th>
+            <td>0.1</td>
+            <td>6.8</td>
+            <td class="known">9.8</td>
+          </tr>
+          <tr>
+            <th scope="row">Classes that passed the test</th>
+            <td>0 of 8</td>
+            <td>0 of 8</td>
+            <td>5 of 8</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        The ring road has nothing but gentle bends, so its cars fail everything, even the bends of
+        the test, which are sharper. The village has junctions, dead ends and potholes, but only a
+        few of each. At home its cars pass more than nine out of ten lessons, and then they get
+        confused on new roads. Only the city has enough of everything.
+      </p>
+      <p>
+        One result looks odd at first. The village has no danfos, and its cars still pass most of
+        the drives behind one. A danfo that stops and a red light reach a car through the same
+        sense, so one of them teaches the other.
+      </p>
+      <p>
+        So when your cars fail at something, look at your town first. Draw what is missing, let
+        them learn again, and take the test again. People who build real self-driving cars work in
+        a similar circle: find out what the car is bad at, collect more examples of it, train
+        again.
+      </p>
+
+      <h2>The driving test</h2>
+      <p>
+        There are six exercises with ten drives each. The roads are always the same, and nobody can
+        practice on them. A car passes when it makes at most one mistake in every exercise. Then
+        the L sign comes off.
+      </p>
+
+      <h2>What these cars can't do</h2>
+      <p>
+        This is a toy, and it leaves out most of what makes real driving hard. The beams are never
+        wrong. There is no rain and nobody crosses the street. The danfos follow rules that I
+        wrote, and only the small cars learn. I wouldn't let any of them near a real road.
+      </p>
+
+      <h2>How it is built</h2>
+      <p>
+        Dodgem is plain JavaScript without a single library. The neural network, the learning, the
+        cars and the 3D picture are all written from scratch, and the picture talks to the graphics
+        card through WebGL. The lessons run in the background on the other cores of your phone or
+        computer, so the picture stays smooth.
+        <a href="https://github.com/Aisha-Aliyu/dodgem">Read the code on GitHub</a>.
+      </p>
+    </main>
+    <footer class="foot">
+      <p>Built by <a href="https://github.com/Aisha-Aliyu">Aisha Aliyu</a>. Open source under the MIT license.</p>
+      <nav aria-label="Footer">
+        <a href="/">Play</a>
+        <a href="https://github.com/Aisha-Aliyu/dodgem">GitHub</a>
+        <a href="/privacy">Privacy and terms</a>
+      </nav>
+    </footer>
+  </body>
+</html>

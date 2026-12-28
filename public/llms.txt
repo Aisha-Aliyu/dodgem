@@ -1,0 +1,17 @@
+# Dodgem
+
+> Dodgem is a small 3D town in the browser. You draw the roads, and cars teach themselves to drive on them. Then they take a driving test on roads they have never seen.
+
+It is free, open source under the MIT license, and written in plain JavaScript without any library: the neural network, the learning, the cars and the WebGL graphics are all written from scratch. It was built by Aisha Aliyu.
+
+Every car has 15 senses and a neural network with 146 weights. The weights are found with the cross-entropy method: 64 cars per generation, and the eight best ones shape the next generation. Cars only learn what their town has in it, so a town without potholes gives cars that can't handle potholes.
+
+## Pages
+
+- [Play](https://dodgem.vercel.app/): draw roads and watch the cars learn
+- [How it works](https://dodgem.vercel.app/how-it-works): senses, neural network, learning, and measured results
+- [Privacy and terms](https://dodgem.vercel.app/privacy): everything stays in your browser
+
+## Source
+
+- [README](https://raw.githubusercontent.com/Aisha-Aliyu/dodgem/main/README.md): what is in the code, and how to run it
