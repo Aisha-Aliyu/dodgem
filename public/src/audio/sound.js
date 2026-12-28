@@ -92,6 +92,8 @@ export class Sound {
     this.#engine = this.buildEngine(context, this.#out);
     this.#horn = this.#buildHorn(context, this.#out);
     context.resume();
+    // Chrome only starts to look for its voices when somebody asks.
+    globalThis.speechSynthesis?.getVoices();
   }
 
   /** @param {boolean} isOn */
