@@ -9,6 +9,10 @@ reviews:
       instructions: >-
         Anybody can write anything into a link. Flag any way a link could freeze the
         page, throw an error, or put something other than numbers into a town.
+    - path: "public/src/map/**"
+      instructions: >-
+        Everything here comes from two servers that belong to somebody else. Flag any
+        answer that could freeze the page, end in an endless loop or reach the page as HTML.
     - path: "public/src/{cars,roads,learning}/**"
       instructions: >-
         The same seed has to give the same lesson. Flag anything that depends on the
@@ -17,7 +21,8 @@ reviews:
     - path: "public/src/{ui,view}/**"
       instructions: >-
         Flag text that enters the page as HTML, anything loaded from another host,
-        and WebGL objects that are never deleted.
+        and WebGL objects that are never deleted. Spots on the screen have to go
+        through spotOf in stage.js, because the game can lie on its side.
     - path: "test/**"
       instructions: >-
         Flag tests that would still pass if the behavior they name broke.

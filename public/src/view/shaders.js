@@ -30,6 +30,15 @@ vec3 onScreen(vec3 light) {
   vec3 soft = light / (1.0 + light * 0.32);
   return pow(clamp(soft * 0.80, 0.0, 1.0), vec3(1.0 / 2.2));
 }
+
+// From the street, things far away get paler. From above, the town is a model on a desk.
+uniform float haze;
+const vec3 HAZE = vec3(0.855, 0.905, 0.925);
+
+vec3 throughAir(vec3 color, vec3 spot) {
+  float far = distance(eye, spot) / 240.0;
+  return mix(color, HAZE, haze * (1.0 - exp(-far * far)));
+}
 `;
 
 /** Puts every copy of a shape in its place. */
@@ -138,7 +147,7 @@ void main() {
     float rim = pow(1.0 - max(dot(normal, toEye), 0.0), 4.0);
     light += SUN * shine * direct * 0.55 + SKY * rim * 0.35;
   }
-  result = vec4(onScreen(light), 1.0);
+  result = vec4(throughAir(onScreen(light), world), 1.0);
 }
 `;
 
@@ -312,7 +321,61 @@ void main() {
 
   float slope = toSun.z;
   vec3 light = base * (skylight(vec3(0.0, 0.0, 1.0)) + SUN * slope * sunlight(shade, slope));
-  result = vec4(onScreen(mix(light, light * 1.08, drawing)), 1.0);
+  result = vec4(throughAir(onScreen(mix(light, light * 1.08, drawing)), vec3(at, 0.0)), 1.0);
+}
+`;
+
+/** What is left of the picture behind everything else. */
+export const SKY_VERTEX = `#version 300 es
+precision highp float;
+uniform mat4 back;
+uniform vec3 eye;
+out vec3 ray;
+void main() {
+  vec2 at = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2.0 - 1.0;
+  vec4 far = back * vec4(at, 1.0, 1.0);
+  ray = far.xyz / far.w - eye;
+  gl_Position = vec4(at, 1.0, 1.0);
+}
+`;
+
+/** The sky is made of card like everything else, and somebody glued clouds on it. */
+export const SKY_FRAGMENT = `#version 300 es
+precision highp float;
+in vec3 ray;
+out vec4 result;
+
+const float TURN = 6.2831853;
+
+float cloud(vec2 at, float seed) {
+  float gap = length(at - vec2(-1.05, 0.0)) - 0.52;
+  gap = min(gap, length(at - vec2(-0.38, 0.32 + 0.12 * seed)) - 0.72);
+  gap = min(gap, length(at - vec2(0.42, 0.14)) - 0.64);
+  gap = min(gap, length(at - vec2(1.08, -0.06)) - 0.44);
+  return max(gap, -at.y - 0.2);
+}
+
+void main() {
+  vec3 way = normalize(ray);
+  float up = way.z;
+  vec3 color = mix(vec3(0.855, 0.905, 0.925), vec3(0.56, 0.755, 0.87), smoothstep(0.0, 0.22, up));
+  color = mix(color, vec3(0.33, 0.58, 0.79), smoothstep(0.2, 0.95, up));
+  float around = atan(way.y, way.x);
+  float height = asin(clamp(up, -1.0, 1.0));
+  float pixel = length(fwidth(way)) * 0.7;
+  for (int i = 0; i < 11; i++) {
+    float n = float(i);
+    float seed = fract(n * 0.618);
+    float size = 0.05 + 0.055 * fract(n * 0.377);
+    float aside = around - (n + 0.35 * sin(n * 5.1)) * TURN / 11.0;
+    vec2 at = vec2(aside - TURN * round(aside / TURN), height - 0.17 - 0.17 * seed) / size;
+    float soft = pixel / size;
+    float under = clamp(0.5 - cloud(at + vec2(-0.14, 0.2), seed) / (soft + 0.12), 0.0, 1.0);
+    float card = clamp(0.5 - cloud(at, seed) / soft, 0.0, 1.0);
+    color = mix(color, color * 0.86, under);
+    color = mix(color, vec3(0.972, 0.976, 0.968) - 0.035 * smoothstep(0.35, -0.2, at.y), card);
+  }
+  result = vec4(color, 1.0);
 }
 `;
 

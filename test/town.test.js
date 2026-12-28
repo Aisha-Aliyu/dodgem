@@ -188,6 +188,15 @@ test("a town survives the trip through a link", () => {
   }
 });
 
+test("a link can have a larger mat, but not a giant one", () => {
+  const road = [-460, 0, 0, 20, 460, 0];
+  const draft = { roads: [road], holes: [[0, -8]], buses: [], mat: 120 };
+  assert.deepEqual(fromText(toText(draft)), draft);
+  for (const mat of [0, 80, 170, 2000])
+    assert.equal(fromText(toText({ ...draft, mat })), undefined, `${mat} m`);
+  assert.equal(fromText(toText({ ...draft, mat: undefined })), undefined, "off the usual mat");
+});
+
 test("a broken link gives no town, whatever is wrong with it", () => {
   const good = toText(sampleDraft("city"));
   for (const text of [
@@ -209,7 +218,8 @@ test("a broken link gives no town, whatever is wrong with it", () => {
     for (let k = 0; k < 4; k++)
       text[Math.floor(random.next() * text.length)] = random.pick([...letters]);
     const draft = fromText(text.join(""));
-    for (const value of draft?.roads.flat() ?? []) assert.ok(Math.abs(value) <= 320);
+    for (const value of draft?.roads.flat() ?? [])
+      assert.ok(Math.abs(value) <= 4 * (draft?.mat ?? 80));
   }
 });
 

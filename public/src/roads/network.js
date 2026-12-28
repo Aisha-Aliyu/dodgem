@@ -2,7 +2,7 @@ import { distance, lengthOf, mix, nearestShare, resample, smooth, wrap } from ".
 
 /** @typedef {import("../geometry.js").Point} Point */
 
-/** Half the width of the square mat, in meters. */
+/** Half the width of the usual square mat, in meters. */
 export const MAT = 80;
 
 /** Meters between two points of a road. */
@@ -32,17 +32,31 @@ export class Network {
   links = new Map();
   #nextId = 0;
 
+  /** @param {number} [mat] half the width of the mat that the roads are on */
+  constructor(mat = MAT) {
+    this.mat = mat;
+  }
+
   get isEmpty() {
     return this.points.size === 0;
+  }
+
+  /** All roads together, in meters. */
+  get length() {
+    let sum = 0;
+    for (const [a, others] of this.links)
+      for (const b of others) if (a < b) sum += distance(this.at(a), this.at(b));
+    return sum;
   }
 
   /**
    * Puts roads back together that were taken apart by `chains`.
    *
    * @param {readonly (readonly Point[])[]} lines lines that meet share the same end point
+   * @param {number} [mat]
    */
-  static from(lines) {
-    const network = new Network();
+  static from(lines, mat) {
+    const network = new Network(mat);
     /** @type {Map<string, number>} */
     const ids = new Map();
     for (const line of lines) {
@@ -69,7 +83,7 @@ export class Network {
    * @returns {boolean} false when the stroke was too short to be a road
    */
   draw(stroke) {
-    const line = tidy(stroke);
+    const line = tidy(stroke, this.mat - EDGE);
     if (line.length < 4) return false;
     const before = this.copy();
     const ring = line[0] === line[line.length - 1];
@@ -101,6 +115,20 @@ export class Network {
     return gone.length > 0;
   }
 
+  /** Removes all roads that aren't connected to most of the others. */
+  keepLargest() {
+    /** @type {Set<number>[]} */
+    const groups = [];
+    for (const id of this.points.keys()) {
+      if (groups.some((group) => group.has(id))) continue;
+      const group = new Set([id]);
+      for (const member of group) for (const other of this.neighbors(member)) group.add(other);
+      groups.push(group);
+    }
+    const largest = groups.reduce((a, b) => (b.size > a.size ? b : a), new Set());
+    for (const id of [...this.points.keys()]) if (!largest.has(id)) this.#remove(id);
+  }
+
   /** @param {number} id */
   neighbors(id) {
     return [...(this.links.get(id) ?? [])];
@@ -108,7 +136,7 @@ export class Network {
 
   /** @returns {Network} */
   copy() {
-    const twin = new Network();
+    const twin = new Network(this.mat);
     twin.points = new Map([...this.points].map(([id, point]) => [id, { ...point }]));
     twin.links = new Map([...this.links].map(([id, others]) => [id, new Set(others)]));
     twin.#nextId = this.#nextId;
@@ -363,9 +391,9 @@ function onGrid({ x, y }) {
  * which starts and ends with the very same point.
  *
  * @param {readonly Point[]} stroke
+ * @param {number} limit how far from the middle a road can be
  */
-function tidy(stroke) {
-  const limit = MAT - EDGE;
+function tidy(stroke, limit) {
   const inside = stroke.map(({ x, y }) => ({
     x: Math.min(limit, Math.max(-limit, x)),
     y: Math.min(limit, Math.max(-limit, y)),

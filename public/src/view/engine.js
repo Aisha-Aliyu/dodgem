@@ -161,11 +161,22 @@ class Program {
 }
 
 /**
+ * Where somebody looks from.
+ *
+ * @typedef {object} View
+ * @property {Matrix} matrix from the world to the screen
+ * @property {Matrix} back and back again
+ * @property {Vector} eye
+ * @property {number} haze 0 for a model on a desk, 1 for a street
+ */
+
+/**
  * Everything to draw in one picture.
  *
  * @typedef {object} Picture
- * @property {Matrix} camera
- * @property {Vector} eye
+ * @property {View} view
+ * @property {{ view: View, box: readonly number[] }} [mirror] what is behind the car, and the
+ *   part of the picture where the mirror is: left, bottom, width and height from 0 to 1
  * @property {readonly Copies[]} solids
  * @property {readonly Copies[]} contacts
  * @property {readonly Copies[]} glows
@@ -183,9 +194,11 @@ export class Engine {
   #glow;
   #contact;
   #ground;
+  #sky;
   #blur;
   #lens;
-  #sun;
+  /** From the town to the shadow map. @type {Matrix} */
+  #sun = new Float32Array(16);
   #shadowMap;
   #surface;
   #print;
@@ -205,6 +218,7 @@ export class Engine {
     this.#glow = new Program(gl, shaders.GLOW_VERTEX, shaders.GLOW_FRAGMENT);
     this.#contact = new Program(gl, shaders.CONTACT_VERTEX, shaders.CONTACT_FRAGMENT);
     this.#ground = new Program(gl, shaders.GROUND_VERTEX, shaders.GROUND_FRAGMENT);
+    this.#sky = new Program(gl, shaders.SKY_VERTEX, shaders.SKY_FRAGMENT);
     this.#blur = new Program(gl, shaders.SCREEN_VERTEX, shaders.BLUR_FRAGMENT);
     this.#lens = new Program(gl, shaders.SCREEN_VERTEX, shaders.LENS_FRAGMENT);
     this.#nothing = gl.createVertexArray();
@@ -217,8 +231,6 @@ export class Engine {
     this.#lens.sampler("sharp", 0);
     this.#lens.sampler("soft", 1);
 
-    const view = lookAt([SUN[0] * 200, SUN[1] * 200, SUN[2] * 200], [0, 0, 0], [0, 1, 0]);
-    this.#sun = multiply(orthographic(118, 60, 340), view);
     this.#shadowMap = this.#makeShadowMap();
     this.#surface = this.#makeTexture(gl.LINEAR);
     this.#print = this.#makeTexture(gl.LINEAR_MIPMAP_LINEAR);
@@ -233,12 +245,13 @@ export class Engine {
    * Gives the ground its roads.
    *
    * @param {import("../roads/surface.js").Surface} surface
-   * @param {number} mat half the width of the mat
    */
-  setSurface(surface, mat) {
+  setSurface(surface) {
     const { gl } = this;
     this.#half = surface.half;
-    this.#mat = mat;
+    this.#mat = surface.mat;
+    const view = lookAt([SUN[0] * 260, SUN[1] * 260, SUN[2] * 260], [0, 0, 0], [0, 1, 0]);
+    this.#sun = multiply(orthographic(surface.mat * 1.475, 60, 470), view);
     gl.bindTexture(gl.TEXTURE_2D, this.#surface);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     const { size, values } = surface;
@@ -260,7 +273,8 @@ export class Engine {
   }
 
   /** @param {Picture} picture */
-  draw({ camera, eye, solids, contacts, glows, focus, depth, drawing }) {
+  draw(picture) {
+    const { view, mirror, solids, focus, depth } = picture;
     const { gl } = this;
     const { width, height, frames, textures } = this.#fit();
     gl.disable(gl.BLEND);
@@ -280,11 +294,56 @@ export class Engine {
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, frames[0]);
     gl.viewport(0, 0, width, height);
+    this.#paint(view, picture);
+    if (mirror !== undefined) {
+      const [left, bottom, wide, high] = mirror.box;
+      const box = /** @type {const} */ ([
+        Math.round(left * width),
+        Math.round(bottom * height),
+        Math.round(wide * width),
+        Math.round(high * height),
+      ]);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(...box);
+      gl.viewport(...box);
+      // In a mirror, everything turns the other way around.
+      gl.frontFace(gl.CW);
+      this.#paint(mirror.view, picture);
+      gl.frontFace(gl.CCW);
+      gl.disable(gl.SCISSOR_TEST);
+    }
+
+    // Take the smooth edges out of the big buffer, then blur a small copy.
+    const [, sharp] = frames;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, frames[0]);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sharp);
+    gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.bindVertexArray(this.#nothing);
+    const band = [focus, depth];
+    if (depth < 1) this.#soften(band);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, width, height);
+    this.#bind(textures[0], textures[2]);
+    this.#lens.use({ focus: band });
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /**
+   * Draws the town as somebody sees it.
+   *
+   * @param {View} view
+   * @param {Picture} picture
+   */
+  #paint({ matrix: camera, back, eye, haze }, { solids, contacts, glows, drawing }) {
+    const { gl } = this;
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     this.#bind(this.#shadowMap.texture, this.#surface, this.#print);
-    const light = { camera, eye, sun: this.#sun, toSun: SUN };
+    const light = { camera, eye, haze, sun: this.#sun, toSun: SUN };
     const ground = { reach: this.#half, mat_: this.#mat, drawing: drawing ? 1 : 0 };
     this.#ground.use({ ...light, ...ground });
+    gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(this.#nothing);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
@@ -294,29 +353,37 @@ export class Engine {
     this.#contact.use({ camera });
     for (const copies of contacts) copies.draw();
     gl.disable(gl.BLEND);
+    gl.enable(gl.CULL_FACE);
     gl.depthMask(true);
 
     this.#solid.use(light);
     for (const copies of solids) copies.draw();
 
-    gl.enable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
     gl.depthMask(false);
+    if (haze > 0) {
+      gl.depthFunc(gl.LEQUAL);
+      this.#sky.use({ back, eye });
+      gl.bindVertexArray(this.#nothing);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.depthFunc(gl.LESS);
+    }
+
+    gl.enable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.#glow.use({ camera });
     for (const copies of glows) copies.draw();
     gl.disable(gl.BLEND);
+    gl.depthMask(true);
+  }
 
-    // Take the smooth edges out of the big buffer, then blur a small copy.
-    const [, sharp, first, second] = frames;
-    const [w, h] = [width >> 1, height >> 1];
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, frames[0]);
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sharp);
-    gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.CULL_FACE);
-    gl.bindVertexArray(this.#nothing);
-    const band = [focus, depth];
-    gl.viewport(0, 0, w, h);
+  /** Blurs what is outside of the sharp band. @param {readonly number[]} band */
+  #soften(band) {
+    const { gl } = this;
+    const { width, height, frames, textures } = this.#fit();
+    const [, , first, second] = frames;
+    gl.viewport(0, 0, width >> 1, height >> 1);
     const size = 2.6 / 900;
     for (const [
       frame,
@@ -331,11 +398,6 @@ export class Engine {
       this.#blur.use({ focus: band, stride });
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, width, height);
-    this.#bind(textures[0], textures[2]);
-    this.#lens.use({ focus: band });
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   /** @param {...WebGLTexture} textures */

@@ -21,10 +21,15 @@ const INPUTS = /** @type {const} */ ([
 export class BrainView {
   #canvas;
   #pen;
+  #isSmall;
 
-  /** @param {HTMLCanvasElement} canvas */
-  constructor(canvas) {
+  /**
+   * @param {HTMLCanvasElement} canvas
+   * @param {boolean} [isSmall] there is only room for the names of what comes out
+   */
+  constructor(canvas, isSmall = false) {
     this.#canvas = canvas;
+    this.#isSmall = isSmall;
     this.#pen = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
   }
 
@@ -40,18 +45,18 @@ export class BrainView {
     this.clear();
     const pen = this.#pen;
     const { height } = this.#canvas;
-    const [left, middle, right] = [128, 330, 512];
+    const [left, middle, right, size] = this.#isSmall ? [16, 180, 318, 46] : [128, 330, 512, 23];
     /** @type {{ x: number, y: number }[]} */
     const inputs = [];
     let y = 14;
-    pen.font = '650 23px "Overpass", Arial, sans-serif';
+    pen.font = `650 ${size}px "Overpass", Arial, sans-serif`;
     pen.textBaseline = "middle";
     pen.textAlign = "right";
     pen.fillStyle = QUIET;
     for (const [name, count] of INPUTS) {
       const top = y;
       for (let i = 0; i < count; i++, y += 17) inputs.push({ x: left, y });
-      pen.fillText(name, left - 18, (top + y - 17) / 2 + 2);
+      if (!this.#isSmall) pen.fillText(name, left - 18, (top + y - 17) / 2 + 2);
       y += 8;
     }
     const hidden = Array.from({ length: HIDDEN }, (_, i) => ({

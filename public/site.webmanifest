@@ -1,11 +1,12 @@
 {
   "name": "Dodgem",
   "short_name": "Dodgem",
-  "description": "Draw roads and watch cars teach themselves to drive on them.",
+  "description": "Drive through a small 3D town, and teach cars to drive in it.",
   "start_url": "/",
-  "display": "standalone",
+  "display": "fullscreen",
+  "orientation": "landscape",
   "background_color": "#b9bdbd",
-  "theme_color": "#b9bdbd",
+  "theme_color": "#20272a",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },

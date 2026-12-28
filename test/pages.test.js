@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { server } from "../scripts/serve.js";
 
 const PUBLIC = new URL("../public/", import.meta.url);
-const SITE = "https://dodgem.vercel.app";
+const SITE = "https://dodgem-rose.vercel.app";
 
 /** @param {string} name */
 const read = (name) => readFile(new URL(name, PUBLIC), "utf8");
@@ -47,7 +47,7 @@ test("no page has a script or a style that the security policy would block", asy
     const page = await read(name);
     assert.doesNotMatch(page, /<style|\sstyle="|\son\w+="|javascript:/, name);
     const styles = all(page, /<link rel="stylesheet" href="([^"]+)"/g);
-    assert.equal(styles.length, 1, name);
+    assert.ok(styles.includes("/style.css"), name);
     const scripts = [...page.matchAll(/<script[^>]*>/g)].flatMap(([tag]) => {
       const [source] = all(tag, /\ssrc="([^"]+)"/g);
       if (source === undefined) assert.match(tag, /ld\+json/, name);

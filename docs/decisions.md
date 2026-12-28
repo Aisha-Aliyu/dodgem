@@ -20,7 +20,7 @@ Three.js for the picture and TensorFlow.js for the network would have saved week
 
 So the network is a few loops, and the picture is WebGL with shaders written for this one scene. It draws a ground that knows the shape of the roads, many copies of a few small shapes, one shadow map, and a lens that blurs what is near and far, which makes the town look tiny. The browser loads the files as they are in this repository. TypeScript checks the types from comments, and never changes the code.
 
-The cost: about 40 small files instead of one bundle, so the first visit needs more requests. The page lists all of them at the top, and the browser can fetch them at the same time. And every 3D effect that isn't here would have to be written first.
+The cost: about 60 small files instead of one bundle, so the first visit needs more requests. The page lists all of them at the top, and the browser can fetch them at the same time. And every 3D effect that isn't here would have to be written first.
 
 ## 3. Ask one map how far the road is
 
@@ -69,3 +69,41 @@ With two junctions close together, cars that waited at one of them stood in the 
 Now a car only asks for green when there is room for it behind the junction, counting everyone who is already on the way there. And because people draw roads that nobody could plan for, there is a last resort: a car that hasn't moved for 40 seconds gets picked up, like one that crashed.
 
 The cost: a road can look free and still stay red for a moment.
+
+## 9. The player gets the same car as the neural network
+
+The first version of the game was something to watch. When people could drive themselves, there were two ways to do it: a car made for fun, with its own physics, or the one that the neural network already had.
+
+It is the same one. People and brains turn the same wheel, press the same pedals and slide in the same bends. That makes the autopilot very small: it puts the average brain of the class into the car of the player, and gives it the same 15 senses. What somebody taught their cars in one half of the game is worth something in the other half.
+
+The cost: the physics are simple. There are no gears and the car doesn't lean. And whoever never taught their cars gets an autopilot that can't drive. That one is on purpose.
+
+## 10. Trained drivers in the traffic
+
+Cars that are still learning drive into everything, and also into a player who waits at a red light. So while somebody plays, the traffic comes from a class that has finished: 240 generations in the city, and 60 of 60 drives in the test. That is a file with 146 numbers. Once the player's own class passes the test, it takes over.
+
+The cost: nobody can read that file, and it has to be trained again whenever the senses or the network change.
+
+## 11. Real roads from vector tiles
+
+To build a real place, Dodgem needs the roads around it as lines. The Overpass servers of OpenStreetMap could send exactly those, but they are overloaded and ask apps to stay away. A picture of a map has no lines in it. An own server with the roads of the whole world would be a project of its own.
+
+Most maps in browsers draw themselves from vector tiles: small files with every line in them, cut into squares. OpenFreeMap gives them away, without a key and without a limit. Dodgem loads the ones around the place and reads the roads out with about 180 lines of its own.
+
+Real cities don't fit on a cutting mat. The mat for a real place is half as large again, everything shrinks to about half its size, and the roads go on it one by one, with the big ones first. One that would run right beside another gets left out.
+
+The cost: a tile also has houses, rivers and names in it that nobody needs here, and they get downloaded anyway. The game also depends on two servers that belong to somebody else. When they don't answer, everything but the real places still works.
+
+## 12. Sounds without recordings
+
+A recording of a motor has one speed. To follow a pedal, it has to be stretched, cut and blended with others, and somebody has to download all of them first. Here a motor is two waves and a filter, and the pitch comes from the speed of the car. An electric car has one gear and is silent when it stands. The keke and the danfo have four, and you can hear them change.
+
+The cost: it sounds like a toy. In this town, that fits.
+
+## 13. The game lies down when the phone stands up
+
+A road needs a wide picture. Android can hold the long side in full screen, but an iPhone can do neither, and a sign that says "please turn your phone" doesn't help anybody who has locked the rotation.
+
+So on a phone that is held upright, the style sheet turns the whole game by 90 degrees. People turn the phone, and everything is where it belongs. For the keyboard it stands up again, because nobody can type sideways.
+
+The cost: the browser still reports fingers for the upright screen. Everything that looks at a finger has to ask one function where it really is.

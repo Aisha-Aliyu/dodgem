@@ -17,6 +17,7 @@ const FAR = 16;
 const CORNER = 6;
 /** How far from the middle of a junction its corners can reach. */
 const CORNER_REACH = 26;
+const BEYOND = 10;
 
 /**
  * Knows how far every spot is from the edge of the road: negative on the road,
@@ -26,9 +27,12 @@ const CORNER_REACH = 26;
 export class Surface {
   /**
    * @param {Streets} streets
-   * @param {number} half half the width of the square that the grid covers
+   * @param {number} mat half the width of the mat
    */
-  constructor(streets, half) {
+  constructor(streets, mat) {
+    this.mat = mat;
+    /** Half the width of the square that the grid covers, a little more than the mat. */
+    const half = mat + BEYOND;
     this.half = half;
     this.cell = CELL;
     this.size = Math.round((2 * half) / CELL) + 1;

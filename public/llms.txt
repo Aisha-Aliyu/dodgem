@@ -1,17 +1,20 @@
 # Dodgem
 
-> Dodgem is a small 3D town in the browser. You draw the roads, and cars teach themselves to drive on them. Then they take a driving test on roads they have never seen.
+> Dodgem is a 3D driving game in the browser. You draw a small town, or build one from a real map. You can drive through it yourself, and you can teach cars to drive that start without knowing anything.
 
-It is free, open source under the MIT license, and written in plain JavaScript without any library: the neural network, the learning, the cars and the WebGL graphics are all written from scratch. It was built by Aisha Aliyu.
+It is free, open source under the MIT license, and written in plain JavaScript without any library: the neural network, the learning, the cars, the WebGL graphics and the sounds are all written from scratch. It was built by Aisha Aliyu.
 
-Every car has 15 senses and a neural network with 146 weights. The weights are found with the cross-entropy method: 64 cars per generation, and the eight best ones shape the next generation. Cars only learn what their town has in it, so a town without potholes gives cars that can't handle potholes.
+Every car has 15 senses and a neural network with 146 weights. The weights are found with the cross-entropy method: 64 cars per generation, and the eight best ones shape the next generation. Cars only learn what their town has in it, so a town without potholes gives cars that can't handle potholes. Whoever plays can use their own trained cars as an autopilot.
+
+The game works on phones, tablets and computers. It has a steering wheel, a brake, a gas pedal and four camera views, and it plays in landscape. It needs a browser with WebGL 2.
 
 ## Pages
 
-- [Play](https://dodgem.vercel.app/): draw roads and watch the cars learn
-- [How it works](https://dodgem.vercel.app/how-it-works): senses, neural network, learning, and measured results
-- [Privacy and terms](https://dodgem.vercel.app/privacy): everything stays in your browser
+- [Play](https://dodgem-rose.vercel.app/): drive, draw towns, and teach cars
+- [How it works](https://dodgem-rose.vercel.app/how-it-works): senses, neural network, learning, real maps, and measured results
+- [Privacy and terms](https://dodgem-rose.vercel.app/privacy): what stays in your browser, and what the map servers see
 
 ## Source
 
 - [README](https://raw.githubusercontent.com/Aisha-Aliyu/dodgem/main/README.md): what is in the code, and how to run it
+- [Decisions](https://raw.githubusercontent.com/Aisha-Aliyu/dodgem/main/docs/decisions.md): why it is built this way, and what each choice costs

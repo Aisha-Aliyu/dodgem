@@ -1,4 +1,3 @@
-import { MAT } from "../roads/network.js";
 import { TURN } from "../roads/route.js";
 import { isDeadEnd, isJunction } from "../roads/streets.js";
 import { LANE, TURNING_CIRCLE } from "../roads/surface.js";
@@ -59,7 +58,7 @@ function build(surface) {
   /** @type {House[]} */
   const houses = [];
   const cell = 9.5;
-  for (const { x, y, luck, more } of spots(cell, 2.5)) {
+  for (const { x, y, luck, more } of spots(surface.mat, cell, 2.5)) {
     const pointed = luck < 0.56;
     const width = pointed ? 7 + 4 * more : 9 + 5 * more;
     const depth = pointed ? 6 + 2 * more : 8 + 3 * more;
@@ -93,7 +92,7 @@ function build(surface) {
 function plant(surface, houses) {
   /** @type {Tree[]} */
   const trees = [];
-  for (const { x, y, luck, more } of spots(5.2, 2.1)) {
+  for (const { x, y, luck, more } of spots(surface.mat, 5.2, 2.1)) {
     // Trees like company, so there are small woods and open lawns.
     const wood =
       Math.sin(x * 0.055 + 1.3) * Math.cos(y * 0.062 - 0.4) + 0.35 * Math.sin(x * 0.13 - y * 0.11);
@@ -184,18 +183,19 @@ function sign({ streets, places }) {
  * Goes over the mat in small squares. Each one gets a spot and two numbers that
  * never change.
  *
+ * @param {number} mat half its width
  * @param {number} cell
  * @param {number} shake
  */
-function* spots(cell, shake) {
-  const count = Math.floor((2 * MAT) / cell);
+function* spots(mat, cell, shake) {
+  const count = Math.floor((2 * mat) / cell);
   for (let j = 0; j < count; j++) {
     for (let i = 0; i < count; i++) {
       const luck = fixed(i, j, cell);
       const more = fixed(j + 57, i, cell);
       yield {
-        x: -MAT + (i + 0.5) * cell + shake * (2 * fixed(i, j + 91, cell) - 1),
-        y: -MAT + (j + 0.5) * cell + shake * (2 * fixed(i + 33, j, cell) - 1),
+        x: -mat + (i + 0.5) * cell + shake * (2 * fixed(i, j + 91, cell) - 1),
+        y: -mat + (j + 0.5) * cell + shake * (2 * fixed(i + 33, j, cell) - 1),
         luck,
         more,
       };
@@ -229,7 +229,7 @@ function uphill(surface, x, y) {
  * @param {number} gap
  */
 function isFree(surface, { x, y }, gap) {
-  return Math.max(Math.abs(x), Math.abs(y)) < MAT - 2.5 && surface.at(x, y) > gap;
+  return Math.max(Math.abs(x), Math.abs(y)) < surface.mat - 2.5 && surface.at(x, y) > gap;
 }
 
 /** @param {House} house @param {number} extra */

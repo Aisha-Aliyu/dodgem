@@ -8,4 +8,4 @@ Please report vulnerabilities privately, not in a public issue.
 
 I reply within seven days. Only the version on the website gets security fixes.
 
-Dodgem has no server, no accounts and no cookies. The one thing that comes from strangers is the town in a shared link, so a link that does more than show some roads is the report I most want to see.
+Dodgem has no server, no accounts and no cookies. Two things come from outside: the town in a shared link, and the answers of the two map servers behind "Build a real place". A link, a place name or a map tile that does more than show some text and some roads is the report I most want to see.

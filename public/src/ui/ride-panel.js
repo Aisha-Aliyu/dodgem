@@ -13,7 +13,7 @@ export class RidePanel {
   /** @type {Learner | undefined} */
   rider;
   #title = find("[data-ride-title]");
-  #speed = find("[data-speed]");
+  #speed = find("[data-ride-speed]");
   #brain = new BrainView(/** @type {HTMLCanvasElement} */ (find("[data-brain]")));
   #changeAt = 0;
 
